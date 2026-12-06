@@ -42,7 +42,7 @@ in night mode and pauses during deep sleep.
 
 ## Firmware and Mac USB service
 
-Upload `08_USB_Mac_Demosu.ino` with **USB CDC On Boot** enabled and
+Install **ESP_SSLClient 3.1.4** from the Arduino Library Manager for the BLE firmware. Upload `08_USB_Mac_Demosu.ino` with **USB CDC On Boot** enabled and
 **Partition Scheme** set to **No OTA (2MB APP/2MB SPIFFS)**. The supplied
 `partitions.csv` reserves storage for history and preserves the Wi-Fi settings
 partition. Keep **Erase All Flash Before Sketch Upload** disabled.

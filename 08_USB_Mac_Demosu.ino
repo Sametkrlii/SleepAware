@@ -15,6 +15,7 @@
 #include <time.h>
 #include "bagimsiz.h"
 #include "cihaz_paneli.h"
+#include "sleepaware_ble.h"
 
 // SleepAware, Arduino IDE / ESP32C3 Dev Module. Serial Monitor: 115200, Newline.
 constexpr gpio_num_t EKRAN_CS = GPIO_NUM_10;
@@ -124,10 +125,14 @@ void sayfayiOnIzle() {
   onIzlemeZamani = millis();
 }
 
-void sayfayiKaydir(int yon) {
-  sayfa = static_cast<Sayfa>((sayfa + SayfaSayisi + yon) % SayfaSayisi);
-  ekranYenile = true;
+void sayfayiSec(Sayfa yeniSayfa) {
+  if (sayfa != yeniSayfa) ekranYenile = true;
+  sayfa = yeniSayfa;
   if (geceModu()) sayfayiOnIzle();
+}
+
+void sayfayiKaydir(int yon) {
+  sayfayiSec(static_cast<Sayfa>((sayfa + SayfaSayisi + yon) % SayfaSayisi));
 }
 
 void ekranModunuSec(EkranModu mod) {
@@ -860,9 +865,7 @@ String panelDurumuJson() {
 void panelKomutunuIsle(const String &komut) {
   for (int sira = 0; sira < SayfaSayisi; ++sira) {
     if (komut != sayfaKomutlari[sira]) continue;
-    if (sayfa != sira) ekranYenile = true;
-    sayfa = static_cast<Sayfa>(sira);
-    if (geceModu()) sayfayiOnIzle();
+    sayfayiSec(static_cast<Sayfa>(sira));
     wifiFormYaniti(200, "Applied.");
     return;
   }
@@ -1648,6 +1651,7 @@ void setup() {
 }
 
 void loop() {
+  static bool bleBaslatmaDenendi = false;
   static uint32_t sonOlcum = 0;
   static bool ilkOlcum = true;
   static bool olcumSuruyor = false;
@@ -1655,6 +1659,12 @@ void loop() {
   seriOku();
   wifiDenemesiniGuncelle();
   agVeSaatGuncelle();
+  // Give the saved Wi-Fi network its first association attempt before advertising BLE.
+  // The timeout still makes BLE available when the network is out of range.
+  if (!bleBaslatmaDenendi && (wifiBagli || millis() >= WIFI_PROFIL_BEKLEME)) {
+    bleBaslatmaDenendi = true;
+    bleBaslat(CIHAZ_ADI);
+  }
   if (!ilkSaatMs && time(nullptr) >= GECERLI_SAAT_BASLANGICI) ilkSaatMs = millis();
   internetHavasiniGuncelle();
   const uint32_t simdi = millis();
@@ -1674,10 +1684,43 @@ void loop() {
   if (olcumZamani) {
     olcumSuruyor = false;
     olcumGuncelle(isikOku(isikAdresi));
+    bleOlcumYayinla(sonSicaklik, sonNem, sonLux);
     time_t zaman = time(nullptr);
     if (zaman >= GECERLI_SAAT_BASLANGICI) gecmiseKaydet(zaman, sonSicaklik, sonNem, sonLux);
   }
+  BleEkranKomutu bleKomutu{};
+  if (!uykuBekliyor) {
+    bleKomutu = bleEkranKomutunuAl();
+    if (bleKomutu.istek && bleKomutu.islem == BleEkranIslemi::GeceModu) {
+      constexpr EkranModu modlar[] = {EkranModu::Gunduz, EkranModu::Gece, EkranModu::Otomatik};
+      ekranModunuSec(modlar[bleKomutu.deger]);
+    } else if (bleKomutu.istek) {
+      sayfayiSec(static_cast<Sayfa>(bleKomutu.deger));
+    }
+  }
   ekranGuncelle(olcumZamani);
+  if (!uykuBekliyor) {
+    const bool sayfaKomutu = bleKomutu.islem == BleEkranIslemi::Sayfa;
+    bleEkranDurumunuYayinla(geceModu(), geceEkrani, sayfaKomutu ? 0 : bleKomutu.istek);
+    const time_t zaman = time(nullptr);
+    static int8_t rssi = 0;
+    if (!wifiBagli) rssi = 0;
+    else if (olcumZamani || !rssi) rssi = WiFi.RSSI();
+    const IPAddress adres = wifiBagli ? WiFi.localIP() : IPAddress(0, 0, 0, 0);
+    const uint8_t ip[] = {adres[0], adres[1], adres[2], adres[3]};
+    uint8_t bayraklar = 0;
+    if (wifiBagli) bayraklar |= BleWifi;
+    if (zaman >= GECERLI_SAAT_BASLANGICI) bayraklar |= BleSaat;
+    if (wifiBagli && hava.sehir >= 0 && !havaOnbellekten && !havaHatasi &&
+        zaman - internetHavasi.zaman < 1800) bayraklar |= BleCanliHava;
+    if (dogrudanAgHazir) bayraklar |= BleDogrudanAg;
+    if (shtHazir && isfinite(sonSicaklik) && isfinite(sonNem)) bayraklar |= BleSht31;
+    if (isfinite(sonLux)) bayraklar |= BleBh1750;
+    if (olcumBellekHazir) bayraklar |= BleGecmis;
+    if (ekranModu == EkranModu::Otomatik) bayraklar |= BleOtomatikEkran;
+    bleCihazDurumunuYayinla(sayfa, bayraklar, rssi, ip, sayfaKomutu ? bleKomutu.istek : 0,
+                           (bayraklar & BleSaat) ? static_cast<uint32_t>(zaman) : 0);
+  }
   if (panelHazir) webSunucusu.handleClient();
   delay(20);
 }
