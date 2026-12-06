@@ -74,3 +74,5 @@ Kaynak koddan dönmek için `stable-before-bluetooth` (`8c2ab60`) etiketini ayr�
 
 - ESP32 Open-Meteo isteğini ESP_SSLClient 3.1.4 ile HTTPS üzerinden yapar. İstemci ISRG Root YR, sunucu adı ve eşitlenmiş saatle doğrulama yapar. 4 KiB TLS parçaları Wi-Fi erişim noktası açıkken bellek kullanımını azaltır.
 - Son ESP32 derlemesi 1.754.243 / 2.097.152 bayt. Yazma özeti doğrulandı. USB ve yerel Wi-Fi ilk açılışta 12 saatlik canlı tahmini `failed: false` ve `cached: false` ile döndürdü. Cihazın kendi Wi-Fi ağı açıkken iki ek yenileme de geçti. CSV’de BLE öncesi geçmiş kayıtları görüldü.
+- Adaptörde son testte Wi-Fi 4,6 saniyede bağlandı, saat 5,3 saniyede ve ilk canlı tahmin 6,6 saniyede hazırdı. iPhone’dan Gece ve Otomatik geçişleri yerel panelin bildirdiği TFT durumunda gözlendi. iPhone’daki web paneli İstanbul için 21.30 ölçüm saatli 3,1 °C tahminini gösterdi. Adaptörde ek yenileme de 12 saatlik canlı tahmin döndürdü.
+- Kaynak geri dönüş noktası `stable-ble-1.2`. Bu sürümün ESP32 uygulama imajının SHA-256 özeti `1ecb6587320b23ee748b8d59970c9a43724961511019efc0a2cb60564c375c52`.
