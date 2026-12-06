@@ -1,0 +1,121 @@
+# SleepAware USB demo
+
+Connect the ESP32-C3 to your Mac over USB and open http://localhost:8080/.
+Opening `dashboard.html` directly redirects to the same address. The Mac USB
+service relays commands and readings between the dashboard and the device.
+
+The dashboard defaults to English. Use **EN / TR** to switch to Turkish or back
+to English. Each panel remembers the language in the browser. The TFT also defaults to English. Double-tap Button 2 to switch the TFT language independently of the web panels. The device remembers its TFT language after restarting. Serial diagnostics are in English.
+
+The dashboard shows live temperature, humidity and light readings, sensor status,
+the device clock and button press counts. The TFT has Clock, Measurements,
+Weather and Device pages. Night targets are 17–22 °C, 40–60% relative humidity
+and at most 5 lx. The Device page shows the current network and signal strength,
+whether the SHT31 and BH1750 are reporting, and whether each button has been
+detected since startup.
+
+Use the dashboard to choose a display page or switch between Automatic, Day and
+Night. **Preview page for 10 seconds** temporarily shows the selected page in
+night mode. **Sync time from Mac** sets the clock over USB.
+
+Use **Scan networks** and **Connect and save** to test a network and save it
+after a successful connection. **Save only** adds the network without testing it.
+The device stores up to six profiles and joins the last successful network on
+startup. You can connect to a saved network without entering its password or
+forget it. Forgetting the current network disconnects the device. The USB panel
+stays available while the device changes networks.
+
+## Standalone use with a USB power adapter
+
+Power the ESP32 using a USB adapter. It joins the saved Wi-Fi network, syncs
+time over the internet and fetches a forecast from Open-Meteo about every ten
+minutes. The TFT shows current conditions and the next three hours. Open the
+IP address shown by the device from a phone or computer on the same local
+network to view live readings, a 12-hour forecast and the city setting. The
+default city is Istanbul. Weather data older than 30 minutes is marked stale.
+
+The device records one sample per minute while its clock is valid and retains
+the last seven UTC calendar days. Use **Download CSV** on the device-hosted
+panel to export it. The first column is a Unix UTC timestamp. Brief Wi-Fi
+interruptions do not stop logging once the clock is set. Logging continues
+in night mode and pauses during deep sleep.
+
+## Firmware and Mac USB service
+
+Upload `08_USB_Mac_Demosu.ino` with **USB CDC On Boot** enabled and
+**Partition Scheme** set to **No OTA (2MB APP/2MB SPIFFS)**. The supplied
+`partitions.csv` reserves storage for history and preserves the Wi-Fi settings
+partition. Keep **Erase All Flash Before Sketch Upload** disabled.
+
+The Mac service starts automatically at sign-in. It runs
+`sleepaware_usb.py` and serves `dashboard.html` from
+`~/Library/Application Support/SleepAware/`. Stop the service before uploading
+firmware or opening Serial Monitor:
+
+    launchctl bootout "gui/$(id -u)/local.sleepaware.usb"
+
+Once Arduino IDE releases the port, start it again:
+
+    launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/local.sleepaware.usb.plist"
+
+## Physical buttons
+
+Connect Button 1 between GPIO0 and GND and Button 2 between GPIO20 and GND.
+Both use the ESP32's internal pull-up resistors.
+
+- Tap Button 1 for the next page. Hold for one second to blank the display,
+  then release to enter deep sleep. Press Button 1 again to wake.
+- Tap Button 2 for the previous page. Double-tap within 400 ms to switch the TFT language. Hold for two seconds to toggle night mode.
+  Select **Automatic** in the dashboard to return to the 23:00–07:00 schedule.
+
+The display starts in Automatic mode after a restart. Night mode shows the
+clock and a room-conditions icon. A short press previews a page for ten seconds.
+Physical control of the TFT backlight requires the BLK connection. During deep
+sleep, measurements, Wi-Fi and USB communication pause.
+
+Use http://localhost:8080/api/buttons to check the button counters. They reset
+when the device restarts.
+
+## Manage SleepAware from a phone or laptop
+
+With the ESP32 on a USB power adapter, connect your browser device to the
+same local network. Open **http://sleepaware-samet.local/** or enter the IPv4
+address shown on the TFT **Device** page. The ESP32 serves the full dashboard.
+No Mac service is required for that address. The USB dashboard remains
+available at **http://localhost:8080/** while connected to the Mac.
+The two dashboard addresses store language preferences separately.
+
+The dashboard can switch TFT pages, set display mode or language, sync the
+clock from the browser, manage saved networks, change the weather city, read
+measurements and button counters, and download history as CSV. If you switch
+Wi-Fi networks, reconnect your phone or laptop to the new network and use the
+address shown on the TFT. Use the panel on a trusted local network. Devices
+on an isolated guest network may be unable to reach the ESP32.
+
+The Startup line reports milliseconds-to-ready as seconds for Wi-Fi, clock,
+and the first successful live forecast. The panel becomes available as soon
+as the device has a local IP address. The clock is synced independently, and
+live weather is fetched over TLS after the clock is valid. After a restart,
+an available saved forecast is marked as cached until the live request succeeds.
+
+After editing `dashboard.html`, run `python3 embed_dashboard.py` before
+compiling the sketch. This generates the compressed page served by the ESP32.
+
+### Direct access from a phone or laptop
+
+At normal startup, SleepAware tries saved Wi-Fi networks, starting with the
+most recent successful network. It starts its own password-protected network
+after the first live forecast, after the first round of network attempts fails,
+or after 35 seconds. With no saved networks it starts direct access immediately.
+
+Find the **SleepAware-Samet** network name, eight-character password, and IP
+address on the TFT **Device** page. The device generates its password on first
+use and saves it across restarts. Join that network from
+your phone or laptop and open **http://192.168.4.1/**. If the phone reports that
+this Wi-Fi has no internet, stay connected to it to use the device dashboard.
+The ESP32 uses its own upstream connection for the clock and weather.
+
+After the first round of attempts, background reconnection pauses while a
+browser device is on the direct network. You can still start a network change
+from the dashboard. Hold Button 2 while powering up to start direct access
+immediately, without automatically trying an upstream network.

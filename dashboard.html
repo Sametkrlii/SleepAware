@@ -1,0 +1,990 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SleepAware · Device dashboard</title>
+  <script>
+    if (window.location.protocol === 'file:') {
+      window.location.replace('http://localhost:8080/');
+    }
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 100%/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      color: #17251f;
+      background: #eff2eb;
+      --muted: #506258;
+      --line: #dce3d9;
+      --paper: #fff;
+      --green: #194d38;
+      --lime: #def296;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    main { max-width: 72rem; margin: auto; padding: 2rem clamp(1rem, 4vw, 3rem) 3rem; }
+    header, .section-head, .button-item, .wifi-actions {
+      display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+    }
+    header { margin-bottom: 1.5rem; }
+    .brand { display: flex; align-items: center; gap: .65rem; font-size: 1.15rem; font-weight: 750; }
+    .brand-icon { background: var(--green); color: var(--lime); border-radius: .7rem; padding: .25rem .55rem; }
+    .status-group, .choices { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .status {
+      display: inline-flex; gap: .45rem; align-items: center; border-radius: 999px;
+      background: #e5e9e2; color: #384a3f; padding: .35rem .7rem; font-size: .8rem; font-weight: 650;
+    }
+    .status[data-on="true"] { background: #deefdf; color: #1a5639; }
+    .status::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: currentColor; }
+    .wifi-status::before { display: none; }
+    .wifi-icon { position: relative; display: inline-block; width: 1.15rem; height: .95rem; overflow: hidden; }
+    .wifi-icon span {
+      position: absolute; left: 50%; transform: translateX(-50%);
+      border: 2px solid transparent; border-top-color: currentColor; border-radius: 50%;
+    }
+    .wifi-icon span:nth-child(1) { top: .52rem; width: .46rem; height: .46rem; }
+    .wifi-icon span:nth-child(2) { top: .28rem; width: .83rem; height: .83rem; }
+    .wifi-icon span:nth-child(3) { top: .04rem; width: 1.15rem; height: 1.15rem; }
+    .wifi-icon::after {
+      content: ""; position: absolute; left: 50%; bottom: .03rem; transform: translateX(-50%);
+      width: .18rem; height: .18rem; border-radius: 50%; background: currentColor;
+    }
+    .wifi-icon[data-level="0"] span, .wifi-icon[data-level="0"]::after,
+    .wifi-icon[data-level="1"] span:nth-child(n+2),
+    .wifi-icon[data-level="2"] span:nth-child(3) { opacity: .24; }
+    .hero {
+      display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 1.8rem;
+      background: #142c25; color: #f4faec; padding: clamp(1.5rem, 4vw, 2.5rem); border-radius: 1.4rem;
+    }
+    h1, h2, p, dl { margin: 0; }
+    h1 { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.07; letter-spacing: -.06em; }
+    h2 { font-size: 1.18rem; letter-spacing: -.025em; }
+    .hero p { margin-top: .65rem; color: #bdcebc; }
+    .hero-clock { min-width: 8rem; text-align: right; }
+    .hero-clock strong { display: block; color: var(--lime); font-size: clamp(2rem, 5vw, 3rem); line-height: 1; }
+    .hero-clock span, .note, small { font-size: .82rem; }
+    .hero-clock span { color: #bdcebc; }
+    strong, dd { font-variant-numeric: tabular-nums; }
+    .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; margin: 1rem 0; }
+    .metric, .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 1.05rem; }
+    .metric { padding: 1.05rem; }
+    .metric-detail {
+      display: flex; flex-wrap: wrap; align-items: baseline; gap: .28rem .55rem;
+      margin-top: .55rem; line-height: 1.3; letter-spacing: normal; font-size: .82rem;
+    }
+    .metric-state {
+      display: inline-block; background: #edf0eb; color: #4b5d52; border-radius: .4rem;
+      padding: .2rem .42rem; font-weight: 700;
+    }
+    .metric-state[data-level="target"] { background: #e1efe0; color: #235035; }
+    .metric-state[data-level="notice"] { background: #f5ead7; color: #765425; }
+    dt { color: var(--muted); font-size: .84rem; font-weight: 650; }
+    dt span { margin-right: .3rem; }
+    dd { margin: .2rem 0 0; font-size: clamp(1.35rem, 3vw, 2rem); font-weight: 720; letter-spacing: -.035em; }
+    dd small { color: var(--muted); font-weight: 500; }
+    .panels { display: grid; grid-template-columns: 1.12fr 1fr; align-items: start; gap: 1rem; }
+    .stack, .panel, form { display: grid; gap: .95rem; }
+    .stack, .panel { min-width: 0; }
+    .panel { padding: 1.2rem; }
+    .note, small { color: var(--muted); }
+    .feedback:empty { display: none; }
+    .field { display: grid; gap: .4rem; }
+    label, .field > span { color: var(--muted); font-size: .85rem; font-weight: 650; }
+    button, input, select {
+      font: inherit; padding: .55rem .74rem; min-height: 2.55rem; border-radius: .55rem;
+      border: 1px solid #bbc9bf; color: inherit; background: #fff;
+    }
+    input, select { width: 100%; min-width: 0; }
+    button { cursor: pointer; font-size: .85rem; font-weight: 680; }
+    button:hover:not(:disabled) { border-color: var(--green); }
+    button[aria-pressed="true"] { background: #e3efce; border-color: #6e8c5a; color: #254123; }
+    .primary { background: var(--green); color: white; border-color: var(--green); }
+    button:disabled, select:disabled, input:disabled { opacity: .55; cursor: default; }
+    :focus-visible { outline: 2px solid #2d7754; outline-offset: 3px; }
+    .button-item { border-top: 1px solid var(--line); padding-top: .7rem; }
+    .button-item strong { font-size: .88rem; }
+    .button-item small { display: block; }
+    .count { font-size: .8rem; font-weight: 650; color: var(--green); }
+    .subheading { margin: 0; font-size: .95rem; }
+    .saved-list { display: grid; gap: .45rem; padding: 0; margin: 0; list-style: none; }
+    .saved-list .button-item > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+    .weather-now { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; }
+    .weather-icon { font-size: 2.15rem; }
+    .weather-now strong { font-size: 1.75rem; }
+    .weather-details { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
+    .weather-details dd { font-size: .95rem; }
+    .forecast { border-top: 1px solid var(--line); padding-top: .9rem; min-width: 0; }
+    .forecast h3 { margin-bottom: .45rem; }
+    .forecast-legend { display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: .65rem; }
+    .forecast-legend span { display: inline-flex; align-items: center; gap: .35rem; }
+    .forecast-legend span::before { content: ""; width: .55rem; height: .55rem; border-radius: .15rem; }
+    .temperature-key::before { background: #4d846d; }
+    .precipitation-key::before { background: #4d84b6; }
+    .forecast-scroll {
+      overflow-x: auto; min-width: 0; border: 1px solid var(--line);
+      border-radius: .75rem; background: #f7f9f6; padding: .45rem .25rem;
+    }
+    .forecast-hours {
+      display: grid; grid-auto-flow: column; grid-auto-columns: minmax(3.35rem, 1fr);
+      padding: 0; margin: 0; list-style: none;
+    }
+    .forecast-hour {
+      display: grid; gap: .25rem; justify-items: center; padding: .25rem 0 .4rem;
+      font-size: .76rem; font-variant-numeric: tabular-nums;
+    }
+    .forecast-hour + .forecast-hour { border-left: 1px solid #e5eae3; }
+    .forecast-hour time { color: var(--muted); }
+    .forecast-condition { font-size: 1.2rem; line-height: 1.35; }
+    .forecast-value { font-weight: 680; }
+    .forecast-track {
+      position: relative; align-self: end; width: .7rem; height: 3.25rem; overflow: hidden;
+      border-radius: .25rem; background: #e2ebe4;
+    }
+    .forecast-track::after {
+      content: ""; position: absolute; inset: auto 0 0; height: var(--level, 0%);
+      background: #4d846d; border-radius: .25rem;
+    }
+    .rain-track { height: 2rem; background: #e1eaf1; }
+    .rain-track::after { background: #4d84b6; }
+    @media (max-width: 720px) { .panels { grid-template-columns: 1fr; } }
+    @media (max-width: 500px) {
+      .hero { grid-template-columns: 1fr; gap: 1.2rem; }
+      .hero-clock { text-align: left; }
+      .metrics { gap: .4rem; }
+      .metric { padding: .6rem; }
+      .metric-detail { margin-top: .4rem; }
+    }
+    @media (max-width: 355px) { .metrics { grid-template-columns: 1fr; } }
+    .language-switch { display: flex; gap: .35rem; }
+    .language-switch button[aria-pressed="true"] { outline: 1px solid currentColor; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <noscript><p><a href="http://localhost:8080/">Open the SleepAware dashboard</a>. Live measurements require JavaScript.</p></noscript>
+  <main>
+    <header>
+      <div class="brand"><span class="brand-icon" aria-hidden="true">☾</span> SleepAware</div>
+      <div class="status-group">
+        <span id="usb-baglanti" class="status"><span data-i18n>Waiting for USB</span></span>
+        <span id="wifi-durum-rozeti" class="status wifi-status">
+          <span id="wifi-simge" class="wifi-icon" data-level="0" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span id="wifi-baglanti"><span data-i18n>Waiting for Wi-Fi</span></span>
+        </span>
+      </div>
+    <div class="language-switch" role="group" aria-label="Language / Dil"><button type="button" data-language="en" aria-pressed="true">EN</button> <button type="button" data-language="tr" aria-pressed="false">TR</button></div>
+    </header>
+
+    <section class="hero" aria-labelledby="baslik">
+      <div><h1 id="baslik"><span data-i18n>Device dashboard</span></h1><p id="durum" role="status"><span data-i18n>Reading measurements from the device…</span></p></div>
+      <div class="hero-clock"><strong id="kart-saat">—:—</strong><span id="kart-tarih"><span data-i18n>ESP32 clock</span></span></div>
+    </section>
+
+    <dl class="metrics" data-i18n-label aria-label="Room measurements">
+      <div class="metric">
+        <dt><span aria-hidden="true">🌡️</span><span data-i18n>Temperature</span></dt>
+        <dd><span id="sicaklik">—</span> <small>°C</small></dd>
+        <dd class="metric-detail"><span id="sicaklik-yorum" class="metric-state"><span data-i18n>Waiting</span></span><small><span data-i18n>Night target 17–22 °C</span></small></dd>
+      </div>
+      <div class="metric">
+        <dt><span aria-hidden="true">💧</span><span data-i18n>Humidity</span></dt>
+        <dd><span id="nem">—</span> <small>%</small></dd>
+        <dd class="metric-detail"><span id="nem-yorum" class="metric-state"><span data-i18n>Waiting</span></span><small><span data-i18n>Target 40–60%</span></small></dd>
+      </div>
+      <div class="metric">
+        <dt><span aria-hidden="true">☀️</span><span data-i18n>Light</span></dt>
+        <dd><span id="lux">—</span> <small>lx</small></dd>
+        <dd class="metric-detail"><span id="lux-yorum" class="metric-state"><span data-i18n>Waiting</span></span><small><span data-i18n>Night target ≤5 lx</span></small></dd>
+      </div>
+    </dl>
+
+    <div class="panels">
+      <div class="stack">
+        <section class="panel" aria-labelledby="ekran-baslik">
+          <div class="section-head"><h2 id="ekran-baslik"><span data-i18n>TFT display</span></h2><span id="ekran-durum" class="status"><span data-i18n>Waiting</span></span></div>
+          <div class="field">
+            <span id="sayfa-baslik"><span data-i18n>Display page</span></span>
+            <div class="choices" role="group" aria-labelledby="sayfa-baslik">
+              <button type="button" data-action="clock" aria-pressed="false" disabled><span data-i18n>🕒 Clock</span></button>
+              <button type="button" data-action="sensors" aria-pressed="false" disabled><span data-i18n>📊 Measurements</span></button>
+              <button type="button" data-action="weather" aria-pressed="false" disabled><span data-i18n>🌤️ Weather</span></button>
+              <button type="button" data-action="device" aria-pressed="false" disabled><span data-i18n>⚙️ Device</span></button>
+            </div>
+            <div class="choices" role="group" data-i18n-label aria-label="Navigate pages">
+              <button type="button" data-action="prev" disabled><span data-i18n>← Back</span></button>
+              <button type="button" data-action="next" disabled><span data-i18n>Next →</span></button>
+            </div>
+          </div>
+          <div class="field">
+            <span id="mod-baslik"><span data-i18n>Display mode</span></span>
+            <div class="choices" role="group" aria-labelledby="mod-baslik">
+              <button type="button" data-action="auto" aria-pressed="false" disabled><span data-i18n>Automatic</span></button>
+              <button type="button" data-action="day" aria-pressed="false" disabled><span data-i18n>Day</span></button>
+              <button type="button" data-action="night" aria-pressed="false" disabled><span data-i18n>Night</span></button>
+            </div>
+            <small><span data-i18n>Automatic mode shows the simplified night screen from 23:00 to 07:00.</span></small>
+          </div>
+          <div class="choices">
+            <button type="button" data-action="wake" disabled><span data-i18n>Preview page for 10 seconds</span></button>
+            <button type="button" data-action="time" disabled><span data-i18n>Sync time from this device</span></button>
+          </div>
+          <p id="ekran-mesaj" class="note feedback" role="status"></p>
+          <div class="choices" role="group" aria-label="TFT language / TFT dili">
+            <button type="button" data-action="lang-en" aria-pressed="false" disabled><span data-i18n>TFT English</span></button>
+            <button type="button" data-action="lang-tr" aria-pressed="false" disabled><span data-i18n>TFT Turkish</span></button>
+          </div>
+          <p id="oda-skoru" class="note"></p>
+        </section>
+        <section class="panel" aria-labelledby="hava-baslik">
+          <h2 id="hava-baslik"><span data-i18n>Outdoor weather</span></h2>
+          <form id="hava-form">
+            <label class="field"><span data-i18n>City</span>
+              <select id="hava-sehir" name="city" disabled></select>
+            </label>
+            <div class="choices"><button id="hava-yenile" disabled><span data-i18n>Apply and refresh</span></button></div>
+          </form>
+          <div class="weather-now" id="hava-verileri" hidden>
+            <span class="weather-icon" id="hava-simge" aria-hidden="true"></span>
+            <div><strong id="hava-sicaklik"></strong><p class="note" id="hava-kosul"></p></div>
+          </div>
+          <dl class="weather-details" id="hava-detay" hidden>
+            <div><dt><span data-i18n>Feels like</span></dt><dd id="hava-his"></dd></div>
+            <div><dt><span data-i18n>Low / high</span></dt><dd id="hava-aralik"></dd></div>
+            <div><dt><span data-i18n>Wind</span></dt><dd id="hava-ruzgar"></dd></div>
+          </dl>
+          <p class="note" id="hava-durum" role="status"><span data-i18n>Waiting for device weather data…</span></p>
+          <section class="forecast" id="saatlik-tahmin" aria-labelledby="tahmin-baslik" hidden>
+            <h3 class="subheading" id="tahmin-baslik"><span data-i18n>Next 12 hours</span></h3>
+            <div class="forecast-legend note">
+              <span class="temperature-key" id="tahmin-sicaklik-olcek"></span>
+              <span class="precipitation-key"><span data-i18n>Chance of precipitation · 0–100%</span></span>
+            </div>
+            <div class="forecast-scroll" tabindex="0" role="region" data-i18n-label aria-label="Hourly weather charts">
+              <ol class="forecast-hours" id="tahmin-saatleri"></ol>
+            </div>
+          </section>
+          <small><span data-i18n>The ESP32 fetches the forecast over Wi-Fi.</span> <a href="https://open-meteo.com/">Open‑Meteo</a></small>
+        </section>
+        <section class="panel" aria-labelledby="buton-baslik">
+          <h2 id="buton-baslik"><span data-i18n>Physical buttons</span></h2>
+          <div class="button-item"><div><strong><span data-i18n>Button 1 · GPIO0</span></strong><small><span data-i18n>Tap for the next page. Hold for one second to blank the display. Release to put the device to sleep. Press again to wake it.</span></small></div><span class="count" id="sayac-ekran">—</span></div>
+          <div class="button-item"><div><strong><span data-i18n>Button 2 · GPIO20</span></strong><small><span data-i18n>Tap for the previous page. Double-tap to switch the TFT language. Hold for two seconds to toggle night mode.</span></small></div><span class="count" id="sayac-gece">—</span></div>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="panel" aria-labelledby="wifi-baslik">
+          <h2 id="wifi-baslik"><span data-i18n>Wi-Fi settings</span></h2>
+          <p class="note" id="startup-timing"></p>
+          <p class="note" id="wifi-detay"><span data-i18n>Waiting for the device…</span></p>
+          <a id="gecmis-linki" class="note" hidden><span data-i18n>Download measurement history as CSV</span></a>
+          <h3 class="subheading"><span data-i18n>Saved networks</span> <span class="note" id="ag-adet"></span></h3>
+          <ul id="kayitli-aglar" class="saved-list"></ul>
+          <form id="wifi-form" method="post" action="/api/wifi">
+            <label class="field"><span data-i18n>Nearby 2.4 GHz networks</span>
+              <select name="ag" required disabled><option value="" data-i18n>Select a network</option></select>
+            </label>
+            <label class="field"><span data-i18n>Or enter the network name</span>
+              <input name="manuel" maxlength="32" autocomplete="off" disabled>
+            </label>
+            <label class="field"><span data-i18n>Password</span>
+              <input name="sifre" type="password" minlength="8" maxlength="63" autocomplete="new-password" disabled>
+            </label>
+            <div class="wifi-actions">
+              <button type="button" id="tara" disabled><span data-i18n>Scan networks</span></button>
+              <button type="submit" data-path="/api/wifi/kaydet" disabled><span data-i18n>Save only</span></button>
+              <button class="primary" type="submit" data-path="/api/wifi" disabled><span data-i18n>Connect and save</span></button>
+            </div>
+            <p id="tarama-durum" class="note feedback" role="status"></p>
+          </form>
+          <p id="wifi-durum" class="note feedback" role="status"></p>
+          <small><span data-i18n>Changing Wi-Fi can change the dashboard address. Find the new IP on the TFT Device page.</span></small>
+        </section>
+        <section class="panel" aria-labelledby="sensor-baslik">
+          <h2 id="sensor-baslik"><span data-i18n>Sensor status</span></h2>
+          <div class="button-item"><strong><span data-i18n>SHT31 · temperature and humidity</span></strong><span id="sht31" class="status"><span data-i18n>Waiting</span></span></div>
+          <div class="button-item"><strong><span data-i18n>BH1750 · light</span></strong><span id="bh1750" class="status"><span data-i18n>Waiting</span></span></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script>
+    const languageKey = 'sleepaware-language';
+    let language = 'en';
+    try {
+      if (localStorage.getItem(languageKey) === 'tr') language = 'tr';
+    } catch {}
+    const requestedLanguage = new URLSearchParams(location.search).get('lang');
+    if (requestedLanguage === 'en' || requestedLanguage === 'tr') language = requestedLanguage;
+    const locale = language === 'tr' ? 'tr-TR' : 'en-GB';
+    document.documentElement.lang = language;
+    if (language === 'tr') document.title = 'SleepAware · Cihaz paneli';
+    const translations = {
+      "TFT English": "TFT İngilizce",
+      "TFT Turkish": "TFT Türkçe",
+      "Local network": "Yerel ağ",
+      "Device unreachable": "Cihaza ulaşılamıyor",
+      "Startup": "Açılış",
+      "Clock": "Saat",
+      "Weather": "Hava",
+      "Cached forecast": "Önbellekteki tahmin",
+      "Weather update failed": "Hava durumu güncellenemedi",
+      "No response. Check the connection.": "Yanıt alınamadı. Bağlantıyı kontrol et.",
+
+      "Waiting for USB": "USB bekleniyor",
+      "Waiting for Wi-Fi": "Wi-Fi bekleniyor",
+      "Device dashboard": "Cihaz paneli",
+      "Reading measurements from the device…": "Karttan ölçümler alınıyor…",
+      "ESP32 clock": "ESP32 saati",
+      "Temperature": "Sıcaklık",
+      "Waiting": "Bekleniyor",
+      "Night target 17–22 °C": "Gece hedefi 17–22 °C",
+      "Humidity": "Nem",
+      "Target 40–60%": "Hedef %40–60",
+      "Light": "Işık",
+      "Night target ≤5 lx": "Gece hedefi ≤5 lx",
+      "TFT display": "TFT ekran",
+      "Display page": "Ekran sayfası",
+      "🕒 Clock": "🕒 Saat",
+      "📊 Measurements": "📊 Ölçümler",
+      "🌤️ Weather": "🌤️ Hava",
+      "⚙️ Device": "⚙️ Cihaz",
+      "← Back": "← Geri",
+      "Next →": "İleri →",
+      "Display mode": "Görüntü modu",
+      "Automatic": "Otomatik",
+      "Day": "Gündüz",
+      "Night": "Gece",
+      "Automatic mode shows the simplified night screen from 23:00 to 07:00.": "Otomatik mod 23.00–07.00 arasında sade gece ekranını gösterir.",
+      "Preview page for 10 seconds": "Sayfayı 10 sn göster",
+      "Sync time from this device": "Bu cihazdan saati aktar",
+      "Outdoor weather": "Dışarıda hava",
+      "City": "Şehir",
+      "Apply and refresh": "Uygula ve yenile",
+      "Feels like": "Hissedilen",
+      "Low / high": "En düşük / yüksek",
+      "Wind": "Rüzgâr",
+      "Waiting for device weather data…": "Karttan hava verisi bekleniyor…",
+      "Next 12 hours": "Önümüzdeki 12 saat",
+      "Chance of precipitation · 0–100%": "Yağış ihtimali · %0–100",
+      "The ESP32 fetches the forecast over Wi-Fi.": "ESP32 tahmini kendi Wi-Fi bağlantısıyla alır.",
+      "Physical buttons": "Fiziksel butonlar",
+      "Button 1 · GPIO0": "Buton 1 · GPIO0",
+      "Tap for the next page. Hold for one second to blank the display. Release to put the device to sleep. Press again to wake it.": "Kısa basış ileri. 1 saniye basınca ekran kararır. Bırakınca cihaz uyur. Tekrar basınca uyanır.",
+      "Button 2 · GPIO20": "Buton 2 · GPIO20",
+      "Tap for the previous page. Double-tap to switch the TFT language. Hold for two seconds to toggle night mode.": "Bir kez basınca önceki sayfa açılır. Çift basınca TFT dili değişir. İki saniye basılı tutunca gece modu açılır veya kapanır.",
+      "Wi-Fi settings": "Wi-Fi ayarları",
+      "Waiting for the device…": "Kart bağlantısı bekleniyor…",
+      "Download measurement history as CSV": "Ölçüm geçmişini CSV olarak indir",
+      "Saved networks": "Kayıtlı ağlar",
+      "Nearby 2.4 GHz networks": "Yakındaki 2,4 GHz ağlar",
+      "Select a network": "Ağ seçin",
+      "Or enter the network name": "Veya ağ adını yaz",
+      "Password": "Parola",
+      "Scan networks": "Ağları tara",
+      "Save only": "Yalnızca kaydet",
+      "Connect and save": "Bağlan ve kaydet",
+      "Changing Wi-Fi can change the dashboard address. Find the new IP on the TFT Device page.": "Wi-Fi değişince panel adresi değişebilir. Yeni IP adresini TFT Cihaz sayfasında bulabilirsin.",
+      "Sensor status": "Sensör durumu",
+      "SHT31 · temperature and humidity": "SHT31 · sıcaklık ve nem",
+      "BH1750 · light": "BH1750 · ışık",
+      "Room measurements": "Ortam ölçümleri",
+      "Navigate pages": "Sayfalar arasında geç",
+      "Hourly weather charts": "Saatlik hava grafikleri",
+      "Weak": "Zayıf",
+      "Fair": "Orta",
+      "Strong": "Güçlü",
+      "Applying…": "Uygulanıyor…",
+      "Clock synchronized.": "Saat eşitlendi.",
+      "Display setting applied.": "Ekran ayarı uygulandı.",
+      "Could not complete the display command.": "Ekran komutu tamamlanamadı.",
+      "Scanning nearby networks…": "Yakındaki ağlar taranıyor…",
+      "Open network": "Açık ağ",
+      "No networks found. Try scanning again.": "Ağ bulunamadı. Tekrar tarayabilirsiniz.",
+      "Network scan timed out": "Tarama zaman aşımı",
+      "Could not complete the scan. Try again.": "Tarama tamamlanamadı. Tekrar deneyin.",
+      "Sending request…": "İstek gönderiliyor…",
+      "No response. Check the USB connection.": "İstek sonucu alınamadı. USB bağlantısını kontrol edin.",
+      "No saved networks.": "Kayıtlı ağ yok.",
+      "Connected": "Bağlı",
+      "Connects at startup": "Açılışta bağlanır",
+      "Saved": "Kayıtlı",
+      "Connect": "Bağlan",
+      "Forget": "Unut",
+      " The device will disconnect from Wi-Fi.": " Kartın Wi-Fi bağlantısı kesilir.",
+      "Cold": "Soğuk",
+      "In range": "Uygun",
+      "Hot": "Sıcak",
+      "Dry": "Kuru",
+      "Too humid": "Fazla nemli",
+      "Dark": "Karanlık",
+      "Dim": "Loş",
+      "Lit": "Aydınlık",
+      "Bright": "Parlak",
+      "The device did not respond.": "Karttan yanıt alınamadı.",
+      "Clear": "Açık",
+      "On": "Açık",
+      "Partly cloudy": "Parçalı bulutlu",
+      "Cloudy": "Bulutlu",
+      "Fog": "Sisli",
+      "Snow": "Kar",
+      "Thunderstorm": "Gök gürültülü fırtına",
+      "Freezing precipitation": "Donan yağış",
+      "Rain": "Yağmur",
+      "Temperature · ": "Sıcaklık · ",
+      "Chance of precipitation percent ": "Yağış ihtimali yüzde ",
+      "No precipitation forecast": "Yağış tahmini yok",
+      "The ESP32 could not reach the weather service.": "ESP32 hava servisine ulaşamadı.",
+      " km/h": " km/sa",
+      "Older data": "Önceki veri",
+      "Observed at": "Veri saati",
+      "Could not get weather data from the device.": "Karttan hava verisi alınamadı.",
+      "Updating weather…": "Hava durumu güncelleniyor…",
+      "Waiting for ESP32 time": "ESP32 saati bekleniyor",
+      "Preparing to sleep": "Uyku hazırlanıyor",
+      "Night screen": "Gece ekranı",
+      "Night · preview": "Gece · ön izleme",
+      "Room conditions · Waiting for measurements": "Oda durumu · Ölçüm bekleniyor",
+      "🙂 Room conditions in range": "🙂 Oda uygun",
+      "😐 Room conditions fair": "😐 Oda orta",
+      "🙁 Check room conditions": "🙁 Odayı kontrol et",
+      "/3 measurements in range": "/3 ölçüm hedefte",
+      "Held · ": "Basılı · ",
+      " presses": " basış",
+      "Reading": "Ölçüm alınıyor",
+      "No reading": "Ölçüm yok",
+      "USB connected": "USB bağlı",
+      "No USB response": "USB yanıtı yok",
+      "Connecting to Wi-Fi": "Wi-Fi deneniyor",
+      "Wi-Fi connected": "Wi-Fi bağlı",
+      "Wi-Fi offline": "Wi-Fi çevrimdışı",
+      "Wi-Fi status unknown": "Wi-Fi durumu bilinmiyor",
+      "The device is offline.": "Kart bir Wi-Fi ağına bağlı değil.",
+      "Waiting for the device": "Kart bekleniyor",
+      "The device did not respond. Press Button 1 if it is asleep.": "Kart yanıt vermiyor. Uyku modundaysa Buton 1’e bas.",
+      "Live room measurements": "Canlı ortam ölçümleri",
+      "Some sensor readings are unavailable.": "Bazı sensörlerden ölçüm alınamıyor.",
+      "Last network action · ": "Son ağ işlemi · ",
+      "Update the device firmware to use display controls.": "Ekran kontrolleri için güncel kart yazılımı gerekiyor."
+    };
+    const serverMessages = {
+      "Ağ taraması veya bağlantı denemesi sürüyor.": "A network scan or connection attempt is in progress.",
+      "Ayar belleği kullanılamıyor.": "Settings storage is unavailable.",
+      "Bellek dolu. Önce bir ağı unutun.": "Storage is full. Forget a network first.",
+      "Kart zaten bu ağ ayarlarını kullanıyor.": "The device already uses these network settings.",
+      "Yeni ağ deneniyor. Adres değişirse Serial Monitor’e bakın.": "Trying the new network. Check Serial Monitor if the address changes.",
+      "Yeni ağ deneniyor. Yeni adresi TFT Cihaz sayfasından kontrol edebilirsin.": "Trying the new network. Check the TFT Device page for the new address.",
+      "Bu isteği SleepAware formundan gönderin.": "Submit this request from the SleepAware form.",
+      "Bu isteği SleepAware panelinden gönderin.": "Submit this request from the SleepAware dashboard.",
+      "Bir ağ denemesi sürüyor.": "A connection attempt is in progress.",
+      "Yakındaki ağlar taranıyor.": "Scanning nearby networks.",
+      "Ağ taraması başlatılamadı.": "Could not start the network scan.",
+      "Ağ taraması tamamlanamadı.": "Could not complete the network scan.",
+      "Geçersiz ağ ayarı.": "Invalid network setting.",
+      "Son kullanılan ağın parolasını değiştirmek için Bağlan ve kaydet seçin.": "Select Connect and save to change the last network's password.",
+      "Ağ kaydedilemedi.": "Could not save the network.",
+      "Ağ kaydedildi.": "Network saved.",
+      "Ağ kayıtlı değil.": "This network is not saved.",
+      "Ağ silinemedi.": "Could not remove the network.",
+      "Ağ unutuldu.": "Network forgotten.",
+      "Yeni Wi-Fi ayarları kaydedildi.": "New Wi-Fi settings saved.",
+      "Ayarlar kaydedilemedi.": "Could not save the settings.",
+      "Ayarlar kaydedilemedi. Önceki ağ ayarlarına dönüldü.": "Could not save the settings. Restored previous network settings.",
+      "Yeni ağa bağlanılamadı.": "Could not connect to the new network.",
+      "Yeni ağa bağlanılamadı. Önceki ağ ayarlarına dönüldü.": "Could not connect to the new network. Restored previous network settings.",
+      "Uygulandı.": "Applied.",
+      "Saat değeri geçersiz.": "Invalid time.",
+      "Saat ayarlanamadı.": "Could not set the time.",
+      "Bilinmeyen ekran komutu.": "Unknown display command.",
+      "Bilinmeyen USB komutu.": "Unknown USB command.",
+      "Şehir geçersiz.": "Invalid city.",
+      "Şehir belleğe yazılamadı.": "Could not save the city.",
+      "ESP32 hava tahminini güncelliyor.": "The ESP32 is updating the forecast.",
+      "Ölçüm belleği hazır değil.": "Measurement storage is unavailable.",
+      "USB portu kullanımda.": "The USB port is busy.",
+      "Kart USB üzerinden bulunamadı.": "Could not find the device over USB.",
+      "USB isteği tamamlanamadı.": "The USB request timed out.",
+      "USB isteği gönderilemedi.": "Could not send the USB request.",
+      "Kart USB isteğine yanıt vermedi.": "The device did not answer the USB request.",
+      "Bu adres yalnızca Mac üzerinde kullanılabilir.": "This address is only available on this Mac.",
+      "Ağ adı veya parola geçersiz.": "Invalid network name or password.",
+      "Ağ adı 1–32 bayt olmalı ve | içermemeli. Parola boş veya 8–63 bayt olmalı.": "The network name must be 1–32 bytes and cannot contain a vertical bar. Use an empty password or one of 8–63 bytes."
+    };
+    const t = text => language === 'tr' ? translations[text] ?? text : text;
+    const turkishMessages = Object.fromEntries(Object.entries(serverMessages).map(([tr, en]) => [en, tr]));
+    const message = text => language === 'tr' ? turkishMessages[text] ?? text : serverMessages[text] ?? text;
+
+    for (const element of document.querySelectorAll('[data-i18n]')) {
+      element.textContent = t(element.textContent);
+    }
+    for (const element of document.querySelectorAll('[data-i18n-label]')) {
+      element.setAttribute('aria-label', t(element.getAttribute('aria-label')));
+    }
+    for (const button of document.querySelectorAll('[data-language]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.language === language));
+      button.addEventListener('click', () => {
+        try { localStorage.setItem(languageKey, button.dataset.language); } catch {}
+        const url = new URL(location.href);
+        url.searchParams.set('lang', button.dataset.language);
+        location.assign(url);
+      });
+    }
+    const usbPanel = ['localhost', '127.0.0.1'].includes(location.hostname);
+    const durum = document.getElementById('durum');
+    const wifiForm = document.getElementById('wifi-form');
+    const wifiDurum = document.getElementById('wifi-durum');
+    const wifiButonlari = [...wifiForm.querySelectorAll('[type="submit"]')];
+    const agListesi = wifiForm.elements.ag;
+    const manuelAg = wifiForm.elements.manuel;
+    const parola = wifiForm.elements.sifre;
+    const taraButon = document.getElementById('tara');
+    const taramaDurum = document.getElementById('tarama-durum');
+    let wifiIstekGonderiliyor = false;
+    let wifiBaglaniyor = false;
+    let wifiTaraniyor = false;
+    let sonWifiMesaji = null;
+    let usbBagli = false;
+    let panelHazir = false;
+    let ekranIstekGonderiliyor = false;
+    const ekranButonlari = [...document.querySelectorAll('[data-action]')];
+    const ekranMesaj = document.getElementById('ekran-mesaj');
+    const kayitliListe = document.getElementById('kayitli-aglar');
+    let kayitliAglar = [];
+    let etkinAg = '';
+    let kayitGorunumu = '';
+    const sinyalEtiketleri = ['', t("Weak"), t("Fair"), t("Strong")];
+
+    function durumYaz(id, metin, etkin = false) {
+      const hedef = document.getElementById(id);
+      hedef.textContent = metin;
+      hedef.dataset.on = String(etkin);
+    }
+
+    function ekranKontrolleriniGuncelle() {
+      for (const buton of ekranButonlari) {
+        buton.disabled = !usbBagli || !panelHazir || ekranIstekGonderiliyor;
+      }
+    }
+
+    for (const buton of ekranButonlari) {
+      buton.addEventListener('click', async () => {
+        ekranIstekGonderiliyor = true;
+        ekranKontrolleriniGuncelle();
+        ekranMesaj.textContent = t("Applying…");
+        try {
+          const yanit = await fetch('/api/display/' + buton.dataset.action, {
+            method: 'POST',
+            headers: { 'X-SleepAware': '1' },
+            body: buton.dataset.action === 'time'
+              ? new URLSearchParams({ epoch: Math.floor(Date.now() / 1000) })
+              : undefined,
+            signal: AbortSignal.timeout(3000)
+          });
+          const sonuc = await yanit.json();
+          if (!yanit.ok) throw new Error(message(sonuc.mesaj));
+          ekranMesaj.textContent = buton.dataset.action === 'time' ?
+            t("Clock synchronized.") : t("Display setting applied.");
+        } catch (hata) {
+          ekranMesaj.textContent = hata.message || t("Could not complete the display command.");
+        } finally {
+          ekranIstekGonderiliyor = false;
+          ekranKontrolleriniGuncelle();
+          await guncelle();
+        }
+      });
+    }
+
+    function formuGuncelle() {
+      const mesgul = !usbBagli || wifiTaraniyor || wifiIstekGonderiliyor || wifiBaglaniyor;
+      agListesi.disabled = mesgul || agListesi.options.length < 2;
+      manuelAg.disabled = mesgul;
+      parola.disabled = mesgul || !(manuelAg.value || agListesi.value);
+      parola.required = !manuelAg.value && agListesi.selectedOptions[0]?.dataset.korumali === 'true';
+      for (const buton of wifiButonlari) buton.disabled = parola.disabled;
+      for (const buton of kayitliListe.querySelectorAll('button')) {
+        buton.disabled = mesgul || buton.dataset.active === 'true';
+      }
+      taraButon.disabled = mesgul;
+    }
+
+    function agSeciminiGuncelle() {
+      parola.value = '';
+      formuGuncelle();
+    }
+
+    async function aglariTara() {
+      wifiTaraniyor = true;
+      formuGuncelle();
+      taramaDurum.textContent = t("Scanning nearby networks…");
+      try {
+        const baslat = await fetch('/api/wifi/aglar', {
+          method: 'POST',
+          headers: { 'X-SleepAware': '1' },
+          signal: AbortSignal.timeout(3000)
+        });
+        if (!baslat.ok) throw new Error(baslat.status);
+
+        for (let i = 0; i < 20; ++i) {
+          const sonuc = await fetch('/api/wifi/aglar', {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(3000)
+          });
+          if (sonuc.status === 202) {
+            await new Promise(resolve => setTimeout(resolve, 500));
+            continue;
+          }
+          if (!sonuc.ok) throw new Error(sonuc.status);
+
+          const seciliAg = agListesi.value;
+          agListesi.replaceChildren(new Option(t("Select a network"), ''));
+          const aglar = (await sonuc.json()).sort((a, b) => b.rssi - a.rssi);
+          const eklenenler = new Set();
+          for (const ag of aglar) {
+            if (eklenenler.has(ag.ad)) continue;
+            const secenek = new Option(
+              [ag.ad, ag.acik ? t("Open network") : '', sinyalEtiketleri[ag.seviye]].filter(Boolean).join(' · '), ag.ad);
+            secenek.dataset.korumali = String(!ag.acik);
+            agListesi.add(secenek);
+            eklenenler.add(ag.ad);
+          }
+          if (eklenenler.has(seciliAg)) agListesi.value = seciliAg;
+          agSeciminiGuncelle();
+          taramaDurum.textContent = eklenenler.size ?
+            (language === 'tr' ? `${eklenenler.size} ağ bulundu.` : `${eklenenler.size} network${eklenenler.size === 1 ? '' : 's'} found.`) : t("No networks found. Try scanning again.");
+          return;
+        }
+        throw new Error(t("Network scan timed out"));
+      } catch {
+        taramaDurum.textContent = t("Could not complete the scan. Try again.");
+      } finally {
+        wifiTaraniyor = false;
+        formuGuncelle();
+      }
+    }
+
+    agListesi.addEventListener('change', () => {
+      manuelAg.value = '';
+      agSeciminiGuncelle();
+    });
+    manuelAg.addEventListener('input', formuGuncelle);
+    taraButon.addEventListener('click', aglariTara);
+
+    wifiForm.addEventListener('submit', async (olay) => {
+      olay.preventDefault();
+      if (parola.disabled) return;
+      const veri = new URLSearchParams({ ag: manuelAg.value || agListesi.value, sifre: parola.value });
+      parola.value = '';
+      await wifiIslemi(olay.submitter?.dataset.path || '/api/wifi', veri);
+    });
+
+    async function wifiIslemi(yol, veri) {
+      wifiIstekGonderiliyor = true;
+      formuGuncelle();
+      wifiDurum.textContent = t("Sending request…");
+      try {
+        const yanit = await fetch(yol, {
+          method: 'POST',
+          headers: { 'X-SleepAware': '1' },
+          body: veri,
+          signal: AbortSignal.timeout(5000)
+        });
+        const sonuc = await yanit.json();
+        wifiDurum.textContent = message(sonuc.mesaj);
+        if (yanit.status === 202) wifiBaglaniyor = true;
+        if (yanit.ok) await kayitlariGuncelle();
+      } catch {
+        wifiDurum.textContent = t("No response. Check the connection.");
+      } finally {
+        wifiIstekGonderiliyor = false;
+        formuGuncelle();
+      }
+    }
+
+    function kayitlariGoster() {
+      const imza = JSON.stringify([etkinAg, kayitliAglar]);
+      if (imza === kayitGorunumu) return;
+      kayitGorunumu = imza;
+      document.getElementById('ag-adet').textContent = '(' + kayitliAglar.length + '/6)';
+      kayitliListe.replaceChildren();
+      if (!kayitliAglar.length) {
+        const bos = document.createElement('li');
+        bos.className = 'note';
+        bos.textContent = t("No saved networks.");
+        kayitliListe.append(bos);
+      }
+      for (const ag of kayitliAglar) {
+        const kayit = document.createElement('li');
+        kayit.className = 'button-item';
+        const baslik = document.createElement('div');
+        const ad = document.createElement('strong');
+        const bilgi = document.createElement('small');
+        ad.textContent = ag.ad;
+        bilgi.textContent = etkinAg === ag.ad ? t("Connected") : ag.sonAg ? t("Connects at startup") : t("Saved");
+        baslik.append(ad, bilgi);
+        const islemler = document.createElement('div');
+        islemler.className = 'choices';
+        const baglan = document.createElement('button');
+        const unut = document.createElement('button');
+        baglan.textContent = t("Connect");
+        baglan.dataset.active = String(etkinAg === ag.ad);
+        baglan.setAttribute('aria-label', language === 'tr' ? `${ag.ad} ağına bağlan` : `Connect to ${ag.ad}`);
+        baglan.addEventListener('click', () => wifiIslemi('/api/wifi/baglan', new URLSearchParams({ ag: ag.ad })));
+        unut.textContent = t("Forget");
+        unut.setAttribute('aria-label', language === 'tr' ? `${ag.ad} ağını unut` : `Forget ${ag.ad}`);
+        unut.addEventListener('click', () => {
+          const mesaj = (language === 'tr' ? `${ag.ad} kaydı silinsin mi?` : `Forget ${ag.ad}?`) + (etkinAg === ag.ad ? t(" The device will disconnect from Wi-Fi.") : '');
+          if (confirm(mesaj)) wifiIslemi('/api/wifi/unut', new URLSearchParams({ ag: ag.ad }));
+        });
+        islemler.append(baglan, unut);
+        kayit.append(baslik, islemler);
+        kayitliListe.append(kayit);
+      }
+      formuGuncelle();
+    }
+
+    async function kayitlariGuncelle() {
+      try {
+        kayitliAglar = await kartVerisi('/api/wifi/kayitli');
+        kayitlariGoster();
+      } catch {}
+    }
+    const sayi = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: 1, maximumFractionDigits: 1
+    });
+    const olcumYorumlari = {
+      sicaklik: ['', t("Cold"), t("In range"), t("Hot")],
+      nem: ['', t("Dry"), t("In range"), t("Too humid")],
+      lux: ['', t("Dark"), t("Dim"), t("Lit"), t("Bright")]
+    };
+
+    const saatBicimi = new Intl.DateTimeFormat(locale, {
+      timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit', hour12: false
+    });
+    const tarihBicimi = new Intl.DateTimeFormat(locale, {
+      timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long'
+    });
+    let guncelleniyor = false;
+
+    async function kartVerisi(yol) {
+      const yanit = await fetch(yol, { cache: 'no-store', signal: AbortSignal.timeout(usbPanel ? 2800 : 6500) });
+      if (!yanit.ok) throw new Error(t("The device did not respond."));
+      return yanit.json();
+    }
+
+    const havaForm = document.getElementById('hava-form');
+    const havaSehir = document.getElementById('hava-sehir');
+    const havaYenile = document.getElementById('hava-yenile');
+    const havaDurum = document.getElementById('hava-durum');
+    let havaIstek = false;
+    let tahminImzasi = '';
+
+    function havaKosulu(kod, gunduz) {
+      if (kod === 0) return [gunduz ? '☀️' : '🌙', t("Clear")];
+      if (kod <= 2) return ['🌤️', t("Partly cloudy")];
+      if (kod === 3) return ['☁️', t("Cloudy")];
+      if (kod <= 48) return ['🌫️', t("Fog")];
+      if ((kod >= 71 && kod <= 77) || kod === 85 || kod === 86) return ['❄️', t("Snow")];
+      if (kod >= 95) return ['⛈️', t("Thunderstorm")];
+      if (kod === 56 || kod === 57 || kod === 66 || kod === 67) return ['🌧️', t("Freezing precipitation")];
+      return ['🌧️', t("Rain")];
+    }
+
+    function saatlikTahminiGoster(saatler) {
+      const bolum = document.getElementById('saatlik-tahmin');
+      bolum.hidden = !saatler.length;
+      const imza = JSON.stringify(saatler);
+      if (!saatler.length || imza === tahminImzasi) return;
+      tahminImzasi = imza;
+      const alt = Math.floor(Math.min(...saatler.map(saat => saat.temperature))) - 1;
+      const ust = Math.ceil(Math.max(...saatler.map(saat => saat.temperature))) + 1;
+      document.getElementById('tahmin-baslik').textContent = saatler.length === 12 ? t("Next 12 hours") :
+        (language === 'tr' ? `Önümüzdeki ${saatler.length} saat` : `Next ${saatler.length} hours`);
+      document.getElementById('tahmin-sicaklik-olcek').textContent = t("Temperature · ") + alt + '–' + ust + ' °C';
+      const liste = document.getElementById('tahmin-saatleri');
+      liste.replaceChildren(...saatler.map(saat => {
+        const kolon = document.createElement('li');
+        kolon.className = 'forecast-hour';
+        const [simge, kosul] = havaKosulu(saat.code, saat.day);
+        const tarih = new Date(saat.time * 1000);
+        const zaman = document.createElement('time');
+        zaman.dateTime = tarih.toISOString();
+        zaman.textContent = saatBicimi.format(tarih);
+        const ikon = document.createElement('span');
+        ikon.className = 'forecast-condition';
+        ikon.setAttribute('role', 'img');
+        ikon.setAttribute('aria-label', kosul);
+        ikon.title = kosul;
+        ikon.textContent = simge;
+        const sicaklik = document.createElement('span');
+        sicaklik.className = 'forecast-value';
+        sicaklik.textContent = sayi.format(saat.temperature) + '°';
+        const yagis = document.createElement('span');
+        yagis.className = 'forecast-value';
+        yagis.textContent = Number.isFinite(saat.precipitation) ? (language === 'tr' ? '%' + saat.precipitation : saat.precipitation + '%') : '—';
+        yagis.setAttribute('aria-label', Number.isFinite(saat.precipitation) ?
+          t("Chance of precipitation percent ") + saat.precipitation : t("No precipitation forecast"));
+        const sicaklikCubugu = document.createElement('span');
+        sicaklikCubugu.className = 'forecast-track';
+        sicaklikCubugu.setAttribute('aria-hidden', 'true');
+        sicaklikCubugu.style.setProperty('--level', 100 * (saat.temperature - alt) / (ust - alt) + '%');
+        const yagisCubugu = document.createElement('span');
+        yagisCubugu.className = 'forecast-track rain-track';
+        yagisCubugu.setAttribute('aria-hidden', 'true');
+        yagisCubugu.style.setProperty('--level', (saat.precipitation ?? 0) + '%');
+        kolon.append(zaman, ikon, sicaklik, sicaklikCubugu, yagis, yagisCubugu);
+        return kolon;
+      }));
+    }
+
+    async function havayiGuncelle() {
+      if (havaIstek) return;
+      try {
+        const veri = await kartVerisi('/api/weather');
+        if (!havaSehir.options.length) {
+          veri.locations.forEach((ad, sira) => havaSehir.add(new Option(ad, sira)));
+          havaSehir.value = veri.location;
+          havaSehir.disabled = false;
+          havaYenile.disabled = false;
+        }
+        const hava = veri.current;
+        saatlikTahminiGoster(veri.hourly ?? []);
+        document.getElementById('hava-verileri').hidden = !hava;
+        document.getElementById('hava-detay').hidden = !hava;
+        if (!hava) {
+          havaDurum.textContent = veri.failed ? t("The ESP32 could not reach the weather service.") : t("Waiting for device weather data…");
+          return;
+        }
+        const [simge, kosul] = havaKosulu(hava.code, hava.day);
+        document.getElementById('hava-simge').textContent = simge;
+        document.getElementById('hava-sicaklik').textContent = sayi.format(hava.temperature) + ' °C';
+        document.getElementById('hava-kosul').textContent = veri.locations[veri.location] + ' · ' + kosul;
+        document.getElementById('hava-his').textContent = sayi.format(hava.feelsLike) + ' °C';
+        document.getElementById('hava-aralik').textContent = sayi.format(hava.low) + ' / ' + sayi.format(hava.high) + ' °C';
+        document.getElementById('hava-ruzgar').textContent = sayi.format(hava.wind) + t(" km/h");
+        const eski = Date.now() / 1000 - hava.observed >= 1800;
+        havaDurum.textContent = (veri.cached ? t("Cached forecast") : eski ? t("Older data") : t("Observed at")) + ' · ' + saatBicimi.format(hava.observed * 1000) +
+          (veri.failed ? ' · ' + t("Weather update failed") : '');
+      } catch {
+        havaDurum.textContent = t("Could not get weather data from the device.");
+      }
+    }
+
+    havaForm.addEventListener('submit', async (olay) => {
+      olay.preventDefault();
+      if (havaYenile.disabled) return;
+      const veri = new URLSearchParams(new FormData(havaForm));
+      havaIstek = true;
+      havaYenile.disabled = true;
+      havaSehir.disabled = true;
+      try {
+        const yanit = await fetch('/api/weather', {
+          method: 'POST', headers: { 'X-SleepAware': '1' }, body: veri, signal: AbortSignal.timeout(3000)
+        });
+        if (!yanit.ok) throw new Error(message((await yanit.json()).mesaj));
+        havaDurum.textContent = t("Updating weather…");
+      } catch (hata) {
+        havaDurum.textContent = hata.message;
+        return;
+      } finally {
+        havaIstek = false;
+        havaYenile.disabled = false;
+        havaSehir.disabled = false;
+      }
+      await havayiGuncelle();
+    });
+
+    function paneliGoster(panel) {
+      panelHazir = Boolean(panel?.mod);
+      const epoch = panel?.epoch;
+      document.getElementById('kart-saat').textContent = epoch ? saatBicimi.format(epoch * 1000) : '—:—';
+      document.getElementById('kart-tarih').textContent = epoch ?
+        'ESP32 · ' + tarihBicimi.format(epoch * 1000) : t("Waiting for ESP32 time");
+      const seciliSayfa = panel?.sayfa ?? (panel?.olcumSayfasi ? 'sensors' : 'clock');
+      for (const buton of ekranButonlari) {
+        if (!buton.hasAttribute('aria-pressed')) continue;
+        buton.setAttribute('aria-pressed', String(Boolean(panel) &&
+          [seciliSayfa, panel.mod, 'lang-' + panel.tftLanguage].includes(buton.dataset.action)));
+      }
+      const ekranDurumu = !panel ? t("Waiting") : panel.ekranKaranlik ? t("Preparing to sleep") :
+        panel.geceEkrani ? t("Night screen") : panel.geceModu ? t("Night · preview") : t("On");
+      durumYaz('ekran-durum', ekranDurumu, Boolean(panel && !panel.ekranKaranlik));
+      const odaSkoru = panel?.odaSkoru;
+      document.getElementById('oda-skoru').textContent = odaSkoru === undefined ? '' :
+        odaSkoru < 0 ? t("Room conditions · Waiting for measurements") :
+        (odaSkoru === 3 ? t("🙂 Room conditions in range") : odaSkoru === 2 ? t("😐 Room conditions fair") : t("🙁 Check room conditions")) +
+        ' · ' + odaSkoru + t("/3 measurements in range");
+      for (const [alan, basili] of [['ekran', 'ekranBasili'], ['gece', 'geceBasili']]) {
+        document.getElementById('sayac-' + alan).textContent = panel ?
+          (panel[basili] ? t("Held · ") : '') + panel[alan] + t(" presses") : '—';
+      }
+      durumYaz('sht31', panel ? (panel.sht31 ? t("Reading") : t("No reading")) : t("Waiting"), panel?.sht31);
+      durumYaz('bh1750', panel ? (panel.bh1750 ? t("Reading") : t("No reading")) : t("Waiting"), panel?.bh1750);
+    }
+
+    async function guncelle() {
+      if (guncelleniyor) return;
+      guncelleniyor = true;
+      try {
+        const veri = await kartVerisi('/api/olcumler').catch(() => null);
+        usbBagli = Boolean(veri);
+        etkinAg = veri?.wifiAg ?? '';
+        durumYaz('usb-baglanti', veri ? (usbPanel ? t("USB connected") : t("Local network")) :
+          (usbPanel ? t("No USB response") : t("Device unreachable")), usbBagli);
+        const boot = veri?.baslangic;
+        document.getElementById('startup-timing').textContent = boot ?
+          t("Startup") + ' · ' + [['Wi-Fi', boot.wifiMs], [t("Clock"), boot.saatMs], [t("Weather"), boot.havaMs]]
+            .map(([label, ms]) => label + ' ' + (ms ? sayi.format(ms / 1000) + ' s' : '—')).join(' · ') : '';
+        const wifiSeviye = veri?.wifiBagli ? (veri.wifiSeviye ?? 0) : 0;
+        const sinyal = sinyalEtiketleri[wifiSeviye];
+        document.getElementById('wifi-simge').dataset.level = wifiSeviye;
+        document.getElementById('wifi-durum-rozeti').dataset.on = String(Boolean(veri?.wifiBagli));
+        document.getElementById('wifi-baglanti').textContent = veri?.wifiDeneme ? t("Connecting to Wi-Fi") :
+          veri?.wifiBagli ? [t("Wi-Fi connected"), sinyal].filter(Boolean).join(' · ') :
+          veri ? t("Wi-Fi offline") : t("Wi-Fi status unknown");
+        document.getElementById('wifi-detay').textContent = etkinAg ?
+          [etkinAg, veri.wifiIp].filter(Boolean).join(' · ') :
+          veri ? t("The device is offline.") : t("Waiting for the device…");
+        const gecmis = document.getElementById('gecmis-linki');
+        gecmis.hidden = !(veri?.kayitBellek && (!usbPanel || (veri.wifiBagli && veri.wifiIp)));
+        if (!gecmis.hidden) gecmis.href = usbPanel ? 'http://' + veri.wifiIp + '/gecmis.csv' : '/gecmis.csv';
+        kayitlariGoster();
+        for (const [alan, yorumlar] of Object.entries(olcumYorumlari)) {
+          document.getElementById(alan).textContent = Number.isFinite(veri?.[alan]) ? sayi.format(veri[alan]) : '—';
+          const kod = veri?.[alan + 'Durumu'];
+          const yorum = document.getElementById(alan + '-yorum');
+          yorum.textContent = yorumlar[kod] || (veri ? t("No reading") : t("Waiting for the device"));
+          yorum.dataset.level = !yorumlar[kod] ? '' :
+            kod === (alan === 'lux' ? 1 : 2) ? 'target' : 'notice';
+        }
+        durum.textContent = !veri ? t("The device did not respond. Press Button 1 if it is asleep.") :
+          ['sicaklik', 'nem', 'lux'].every(alan => Number.isFinite(veri[alan])) ?
+            t("Live room measurements") : t("Some sensor readings are unavailable.");
+        if (veri && !wifiIstekGonderiliyor) {
+          wifiBaglaniyor = veri.wifiDeneme;
+          if (veri.wifiMesaj !== sonWifiMesaji) {
+            sonWifiMesaji = veri.wifiMesaj;
+            const mesaj = message(sonWifiMesaji);
+            wifiDurum.textContent = mesaj ? (veri.wifiDeneme ? mesaj : t("Last network action · ") + mesaj) : '';
+          }
+        }
+        paneliGoster(veri?.mod ? veri : null);
+        if (veri && !panelHazir && !ekranIstekGonderiliyor) {
+          ekranMesaj.textContent = t("Update the device firmware to use display controls.");
+        }
+      } finally {
+        ekranKontrolleriniGuncelle();
+        formuGuncelle();
+        guncelleniyor = false;
+      }
+    }
+
+    guncelle();
+    kayitlariGuncelle();
+    havayiGuncelle();
+    setInterval(guncelle, usbPanel ? 1500 : 2300);
+    setInterval(kayitlariGuncelle, usbPanel ? 8000 : 12000);
+    setInterval(havayiGuncelle, usbPanel ? 5000 : 8000);
+  </script>
+</body>
+</html>
