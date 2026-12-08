@@ -36,11 +36,12 @@ struct SleepAwareApp: App {
 private struct Dashboard: View {
     @ObservedObject var device: SleepAwareConnection
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var showDisplay = false
+    @State private var showStatus = false
     @State private var showWebPanel = false
     @State private var panelSection = ""
 
     var body: some View {
-        ScrollViewReader { scroller in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
@@ -54,9 +55,7 @@ private struct Dashboard: View {
                         }
                     }
                     metricGrid
-                    sectionCards(scroller)
-                    screenPanel.id("display")
-                    if let status = device.deviceStatus { statusPanel(status) }
+                    sectionCards
                 } else {
                     welcome
                 }
@@ -67,30 +66,25 @@ private struct Dashboard: View {
             .padding(.bottom, 30)
             .frame(maxWidth: .infinity)
         }
-        }
         .background(canvas.ignoresSafeArea())
         .foregroundStyle(ink)
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $showWebPanel) {
-            NavigationStack {
-                if let address = device.deviceStatus?.localAddress,
-                   let url = URL(string: "http://\(address)/?lang=tr#\(panelSection)") {
-                    LocalPanel(url: url)
-                        .navigationTitle("SleepAware web paneli")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("Kapat") { showWebPanel = false }
-                            }
-                        }
-                } else {
-                    ContentUnavailableView("Yerel ağ bağlantısı yok", systemImage: "wifi.slash")
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("Kapat") { showWebPanel = false }
-                            }
-                        }
-                }
+        .navigationDestination(isPresented: $showDisplay) {
+            ScrollView { screenPanel.padding() }.navigationTitle("TFT ekran").background(canvas)
+        }
+        .navigationDestination(isPresented: $showStatus) {
+            ScrollView {
+                if let status = device.deviceStatus { statusPanel(status).padding() }
+                else { Text("Cihaz durumu bekleniyor") }
+                Button("Sensörler ve fiziksel butonlar") { openPanel("sensor-baslik") }
+            }.navigationTitle("Cihaz durumu").background(canvas)
+        }
+        .navigationDestination(isPresented: $showWebPanel) {
+            if let address = device.deviceStatus?.localAddress,
+               let url = URL(string: "http://\(address)/?lang=tr#\(panelSection)") {
+                LocalPanel(url: url).navigationTitle("SleepAware").navigationBarTitleDisplayMode(.inline)
+            } else {
+                ContentUnavailableView("Yerel ağ bağlantısı yok", systemImage: "wifi.slash")
             }
         }
     }
@@ -244,25 +238,32 @@ private struct Dashboard: View {
         showWebPanel = true
     }
 
-    private func sectionCards(_ scroller: ScrollViewProxy) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)) {
-            sectionCard("Geceleri karşılaştır", "chart.bar") { openPanel("week") }
-            sectionCard("Dünden bu sabaha", "moon.stars") { openPanel("night") }
-            sectionCard("Uyku programı", "bed.double") { openPanel("schedule") }
-            sectionCard("TFT ekranı", "display") { scroller.scrollTo("display", anchor: .top) }
-            sectionCard("Dışarıda hava", "cloud") { openPanel("hava-baslik") }
-            sectionCard("Ölçüm geçmişi", "clock") { openPanel("history") }
-            sectionCard("Kayıtlı ağlar", "wifi") { openPanel("wifi-baslik") }
+    private var sectionCards: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            heading("Oda ve çevre")
+            sectionCard("Ölçüm geçmişi", "chart.xyaxis.line", "1 · 3 · 12 saat") { openPanel("history") }
+            sectionCard("Dışarıda hava", "cloud", device.deviceStatus?.liveWeather == true ? "Güncel" : "Tahmin") { openPanel("hava-baslik") }
+            heading("Gece ve uyku")
+            sectionCard("Gece raporu", "moon.stars", "Son gece ve haftalık karşılaştırma") { openPanel("night") }
+            sectionCard("Uyku programı", "bed.double", "Yatma ve uyanma saatleri") { openPanel("schedule") }
+            heading("Cihaz ve bağlantı")
+            sectionCard("TFT ekran", "display", device.displayMode?.title ?? "Bekleniyor") { showDisplay = true }
+            sectionCard("Bağlantılar", "wifi", device.deviceStatus?.wifiConnected == true ? "Wi-Fi bağlı" : "Wi-Fi ayarları") { openPanel("wifi-baslik") }
+            sectionCard("Cihaz durumu", "sensor", device.isConnected ? "Bluetooth bağlı" : "Bağlantı yok") { showStatus = true }
         }
     }
 
-    private func sectionCard(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
+    private func sectionCard(_ title: String, _ icon: String, _ summary: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 8) {
-                Image(systemName: icon).foregroundStyle(green)
-                    .padding(8).background(selectedSurface, in: RoundedRectangle(cornerRadius: 9))
-                Text(title).font(.subheadline.weight(.semibold))
-            }.padding(12).frame(maxWidth: .infinity, alignment: .leading).cardSurface()
+            HStack(spacing: 12) {
+                Image(systemName: icon).foregroundStyle(green).frame(width: 32)
+                VStack(alignment: .leading) {
+                    Text(title).font(.subheadline.weight(.semibold))
+                    Text(summary).font(.caption).foregroundStyle(muted)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(muted)
+            }.padding(12).cardSurface()
         }.buttonStyle(.plain)
     }
 
@@ -428,6 +429,7 @@ private struct PanelWebView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(host: url.host, didFail: didFail) }
     func makeUIView(context: Context) -> WKWebView {
         let view = WKWebView()
+        view.allowsBackForwardNavigationGestures = true
         view.navigationDelegate = context.coordinator
         view.load(URLRequest(url: url, timeoutInterval: 12))
         return view

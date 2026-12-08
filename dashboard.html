@@ -231,9 +231,25 @@
     .night-summary{margin:.7rem 0 1rem}.metric{position:relative}.metric-link{border:0;background:transparent;color:inherit;font:inherit;padding:0;min-height:0}.metric-link:after{content:"";position:absolute;inset:0;border-radius:1rem}
     #graph-info{margin:.6rem 0}#history-chart{display:block;width:100%;max-height:16rem;fill:var(--muted);font:12px system-ui}#history-chart:empty{display:none}
     #week{display:none}main.week-view>:not(header):not(#week){display:none}main.week-view #week{display:grid}
-    .night-chart{border-top:1px solid var(--line);padding:.8rem 0}.night-chart h3{font-size:.95rem}
-    .night-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.25rem}.night-col{display:grid;justify-items:center;gap:.25rem;font-size:.73rem;color:var(--muted);text-align:center}
-    .night-rail{height:5.5rem;width:min(65%,2.4rem);background:var(--neutral);border-radius:.3rem;position:relative;overflow:hidden}.night-rail i{background:var(--green);position:absolute;left:0;right:0;min-height:2px}.night-col strong{color:var(--ink);font-size:.78rem}
+    .night-chart{border:1px solid var(--line);border-radius:.85rem;padding:clamp(.65rem,2vw,1.15rem);margin:.8rem 0;background:var(--paper)}
+    .night-chart h3{font-size:1rem;margin:0 0 1rem}
+    .night-coverage{border-top:1px solid var(--line);margin-top:.8rem;padding-top:.55rem;font-size:.8rem;color:var(--muted)}
+    .night-coverage summary{cursor:pointer}.night-coverage li{display:grid;grid-template-columns:4rem 1fr;gap:.5rem;padding:.4rem 0;border-bottom:1px solid var(--line)}
+    .night-coverage ul{list-style:none;padding:0;margin:.35rem 0}.night-coverage li:last-child{border:0}
+    .night-col:hover,.night-col:focus-visible{background:var(--neutral);border-radius:.4rem}
+
+    #week{grid-template-columns:minmax(0,1fr)}#week-list,.night-chart{min-width:0}.week-scroll{overflow-x:auto;padding:.25rem 0}.night-bars{display:grid;grid-template-columns:repeat(7,minmax(3.55rem,1fr))}
+    .night-col{display:grid;justify-items:center;gap:.24rem;color:var(--muted);font-size:.77rem;text-align:center}.night-col svg{width:100%;height:4.2rem}
+    .night-col strong{font-size:.85rem;color:var(--ink)}.night-col em{font-size:.71rem;font-style:normal;color:var(--green)}.night-col em.notice{color:var(--warning)}
+    .metric-switch{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0 .9rem}
+    [data-tone="1"]{--accent:#995040}[data-tone="2"]{--accent:#24698d}[data-tone="3"]{--accent:#88620c}[data-tone="0"]{--accent:var(--green)}
+    @media(prefers-color-scheme:dark){[data-tone="1"]{--accent:#f0ab93}[data-tone="2"]{--accent:#8bc9ea}[data-tone="3"]{--accent:#edca76}}
+    .metric-switch button{display:inline-flex;align-items:center;gap:.35rem;border-radius:.8rem;padding:.55rem .8rem;font-size:.88rem}
+    .metric-switch button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--paper))}
+    .metric-switch button[hidden]{display:none}
+    .night-chart h3{color:var(--accent)}
+    .week-reference{margin:-.5rem 0 .65rem;color:var(--muted);font-size:.85rem}
+
     .hint{position:relative;display:inline-flex;align-items:center;vertical-align:middle}.hint button{background:transparent;border:0;padding:.3rem;color:var(--muted);min-height:1.9rem;min-width:1.9rem;font:italic 600 .83rem Georgia}
     .hint button span{display:inline-grid;place-items:center;border:1px solid currentColor;width:1.08rem;height:1.08rem;border-radius:50%}
     .hint [role=tooltip]{display:none;position:absolute;left:0;top:100%;z-index:4;width:min(15rem,66vw);padding:.65rem .8rem;background:var(--paper);border:1px solid var(--line);border-radius:.55rem;box-shadow:0 4px 15px #0003;color:var(--ink);font:400 .8rem/1.45 system-ui}
@@ -252,6 +268,7 @@
     #picked[data-selected]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     .meter-wrap{display:inline-flex;align-items:stretch;gap:.16rem}.meter-ends{display:flex;flex-direction:column;justify-content:space-between;font: .62rem/1 system-ui;color:var(--muted)}
     .forecast-track{box-sizing:border-box;border:0;background:var(--paper);box-shadow:inset 0 1px 4px #0004}.forecast-track::after{border-radius:1px}
+  main [hidden]{display:none!important}main #week:not([hidden]){display:grid}.home-nav section{margin:1rem 0}.home-nav .jumps{grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}.home-nav small{display:block;color:var(--muted);font-size:.75rem}.night-col{text-decoration:none}#home-link{display:inline-block;margin:.9rem 0}
   </style>
 </head>
 <body>
@@ -294,17 +311,15 @@
       </div>
     </dl>
 
-    <section id="night" class="panel night-summary"><h2 data-i18n>Last night</h2>
+    <section id="night" class="panel night-summary"><h2 data-i18n>Night report</h2><p id="night-means"></p>
       <p id="night-result" class="note"></p><p id="night-stats"></p>
       <div class="choices"><a href="#week" data-i18n>Compare nights</a><button type="button" id="night-inspect" data-i18n>Explore this night</button></div>
     </section>
-    <section class="panel" id="week"><a href="#night" data-i18n>← Room overview</a><h2 data-i18n>Compare nights</h2><div class="choices"><button type="button" id="add-nights" disabled data-i18n>Add missing nights</button><select id="week-mode" data-i18n-label aria-label="Comparison"><option value="mean" data-i18n>Nightly averages</option><option value="range" data-i18n>Time in range</option></select><span class="hint"><button type="button" data-i18n-label aria-label="More information" aria-describedby="week-note"><span aria-hidden="true">i</span></button><span id="week-note" role="tooltip"></span></span></div><div id="week-list"></div>
+    <section class="panel" id="week"><a href="#night" data-i18n>Night report</a><h2 data-i18n>Compare nights</h2><div class="metric-switch" id="week-metric"><button type="button" data-tone="1" aria-controls="week-list" aria-pressed="true"><span aria-hidden="true">🌡️</span><span data-i18n>Temperature</span></button><button type="button" data-tone="2" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">💧</span><span data-i18n>Humidity</span></button><button type="button" data-tone="3" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">☀️</span><span data-i18n>Light</span></button><button type="button" hidden data-tone="0" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">◈</span><span id="all-metrics"></span></button></div><div class="choices"><button type="button" id="add-nights" disabled data-i18n>Add missing nights</button><select id="week-mode" data-i18n-label aria-label="Comparison"><option value="mean" data-i18n>Nightly averages</option><option value="range" data-i18n>Time in range</option></select><span class="hint"><button type="button" data-i18n-label aria-label="More information" aria-describedby="week-note"><span aria-hidden="true">i</span></button><span id="week-note" role="tooltip"></span></span></div><div id="week-list"></div>
       <details><summary data-i18n>References and calculation</summary><p id="ref-note"></p>
       <a href="https://health.clevelandclinic.org/what-is-the-ideal-sleeping-temperature-for-my-bedroom">Cleveland Clinic</a> · <a href="https://www.epa.gov/mold/mold-course-chapter-2">EPA</a> · <a href="https://doi.org/10.1371/journal.pbio.3001571">Brown et al.</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/28992236/">HEIJO-KYO</a></details>
     </section>
-    <nav class="jumps" data-i18n-label aria-label="Dashboard sections">
-      <a href="#ekran-baslik"><span class="tile-icon" aria-hidden="true">▣</span><span data-i18n>TFT display</span><span class="tile-arrow" aria-hidden="true">↗</span></a><a href="#hava-baslik"><span class="tile-icon" aria-hidden="true">☁</span><span data-i18n>Outdoor weather</span><span class="tile-arrow" aria-hidden="true">↗</span></a><a href="#history"><span class="tile-icon" aria-hidden="true">◷</span><span data-i18n>Measurement history</span><span class="tile-arrow" aria-hidden="true">↗</span></a><a href="#wifi-baslik"><span class="tile-icon" aria-hidden="true">⌁</span><span data-i18n>Saved networks</span><span class="tile-arrow" aria-hidden="true">↗</span></a>
-    </nav>
+    <nav class="home-nav"><section><h2 data-i18n>Room and surroundings</h2><div class="jumps"><a href="#history"><span class="tile-icon" aria-hidden="true">◷</span><span><span data-i18n>Measurement history</span><small data-card="history" data-copy="updated"></small></span><span class="tile-arrow">↗</span></a><a href="#hava-baslik"><span class="tile-icon" aria-hidden="true">☁</span><span><span data-i18n>Outdoor weather</span><small data-card="hava-baslik" data-copy="hava-sicaklik"></small></span><span class="tile-arrow">↗</span></a></div></section><section><h2 data-i18n>Night and sleep</h2><div class="jumps"><a href="#night"><span class="tile-icon" aria-hidden="true">☾</span><span><span data-i18n>Night report</span><small data-card="night" data-copy=""></small></span><span class="tile-arrow">↗</span></a><a href="#schedule"><span class="tile-icon" aria-hidden="true">◴</span><span><span data-i18n>Sleep schedule</span><small data-card="schedule" data-copy=""></small></span><span class="tile-arrow">↗</span></a></div></section><section><h2 data-i18n>Device and connections</h2><div class="jumps"><a href="#ekran-baslik"><span class="tile-icon" aria-hidden="true">▣</span><span><span data-i18n>TFT display</span><small data-card="ekran-baslik" data-copy="ekran-durum"></small></span><span class="tile-arrow">↗</span></a><a href="#wifi-baslik"><span class="tile-icon" aria-hidden="true">⌁</span><span><span data-i18n>Connections</span><small data-card="wifi-baslik" data-copy="wifi-baglanti"></small></span><span class="tile-arrow">↗</span></a><a href="#sensor-baslik"><span class="tile-icon" aria-hidden="true">◉</span><span><span data-i18n>Device status</span><small data-card="sensor-baslik" data-copy="sht31"></small></span><span class="tile-arrow">↗</span></a></div></section></nav><a id="home-link" href="#home" data-i18n>← Room overview</a>
     <div class="panels">
       <div class="stack">
         <section class="panel" aria-labelledby="ekran-baslik">
@@ -336,14 +351,14 @@
             <button type="button" data-action="lang-en" aria-pressed="false" disabled><span data-i18n>TFT English</span></button>
             <button type="button" data-action="lang-tr" aria-pressed="false" disabled><span data-i18n>TFT Turkish</span></button>
           </div>
-          <form id="schedule-form"><h3 id="schedule" class="subheading" data-i18n>Sleep schedule</h3>
+
+          <p id="oda-skoru" class="note"></p>
+        </section>
+        <section class="panel" aria-labelledby="schedule">          <form id="schedule-form"><h3 id="schedule" class="subheading" data-i18n>Sleep schedule</h3>
             <div class="choices"><label><span data-i18n>Bedtime</span><input id="bedtime" type="time" required disabled></label>
             <label><span data-i18n>Wake time</span><input id="waketime" type="time" required disabled></label></div>
             <div><button disabled data-i18n>Save on device</button></div><small role="status" id="schedule-msg"></small>
-          </form>
-          <p id="oda-skoru" class="note"></p>
-        </section>
-        <section class="panel" aria-labelledby="buton-baslik">
+          </form></section><section class="panel" aria-labelledby="buton-baslik">
           <h2 id="buton-baslik"><span data-i18n>Physical buttons</span></h2>
           <article class="key-card"><div class="key-head"><strong data-i18n>Button 1</strong><small>GPIO0</small><span class="count" id="sayac-ekran">—</span></div><p data-i18n>Tap for the next page. Hold for 1 second to turn off the screen, then release to sleep. Tap again to wake.</p></article>
           <article class="key-card"><div class="key-head"><strong data-i18n>Button 2</strong><small>GPIO20</small><span class="count" id="sayac-gece">—</span></div><p data-i18n>Tap to go back one page. Double-tap to change the display language. Hold for 2 seconds to switch night mode on or off.</p></article>
@@ -437,7 +452,7 @@
     if (language === 'tr') document.title = 'SleepAware · Cihaz paneli';
     const translations = {
       "More information":"Bilgi","Comparison":"Karşılaştırma","← Room overview":"← Odanın durumu","Nightly averages":"Gece ortalamaları","Time in range":"Aralıkta geçen süre","Chance of precipitation":"Yağış ihtimali","The line follows hourly temperatures. Hover over or tap a blue bar for rain probability.":"Çizgi saatlik sıcaklığı gösterir. Yağış ihtimali için mavi çubuğun üzerine gel veya dokun.",
-      "Add missing nights":"Geceleri ekle","Compare nights":"Geceleri karşılaştır","References and calculation":"Kaynaklar ve hesaplama",
+      "Room and surroundings":"Oda ve \u00e7evre","Night and sleep":"Gece ve uyku","Device and connections":"Cihaz ve ba\u011flant\u0131","Night report":"Gece raporu","Connections":"Ba\u011flant\u0131lar","Device status":"Cihaz durumu","Add missing nights":"Geceleri ekle","Compare nights":"Geceleri karşılaştır","References and calculation":"Kaynaklar ve hesaplama",
       "Last night":"Dünden bu sabaha", "Explore this night":"Geceyi incele","Last 1 hour":"Son 1 saat","Last 3 hours":"Son 3 saat","Last 12 hours":"Son 12 saat",
       "Sleep schedule":"Uyku programı", "Bedtime":"Yatış", "Wake time":"Uyanış", "Save on device":"Cihaza kaydet",
       "Measurement":"Ölçüm","Automatic mode follows your sleep schedule.":"Otomatik mod uyku programını izler.",
@@ -1155,8 +1170,33 @@
     }
 
     const byId = id => document.getElementById(id);
-    function routeWeek(){document.querySelector('main').classList.toggle('week-view',location.hash==='#week');}
-    routeWeek();window.addEventListener('hashchange',routeWeek);
+    const main=document.querySelector('main');
+    const pages=new Map();
+    for(const panel of main.querySelectorAll('.panel')){
+      const key=panel.getAttribute('aria-labelledby')||panel.id;
+      pages.set(key,panel);
+      main.append(panel);
+    }
+    main.querySelector('.panels').remove();
+    let reportStart=null;
+    function navigate(){
+      const hash=location.hash.slice(1);
+      const [section,date,nightMetric]=hash.split('/');
+      const metric=['sicaklik','nem','lux'].find(m=>hash==='graph-'+m);
+      const page=metric?'history':section==='buton-baslik'?'sensor-baslik':section;
+      const detail=pages.has(page);
+      reportStart=page==='night'&&/^\d{10}$/.test(date||'')?Number(date):null;
+      for(const el of main.children)el.hidden=detail && !['HEADER','SCRIPT'].includes(el.tagName);
+      for(const [key,panel] of pages)panel.hidden=key!==page&&!(page==='sensor-baslik'&&key==='buton-baslik')&&!(page==='night'&&reportStart&&key==='history');
+      byId('home-link').hidden=!detail;
+      if(metric || ['sicaklik','nem','lux'].includes(nightMetric)){selection=metric||nightMetric;byId('graph-metric').value=selection;}
+      byId('night-inspect').hidden=!!reportStart;
+      inspectNight=page==='night'&&!!reportStart;
+      for(const btn of main.querySelectorAll('[data-hours]'))btn.setAttribute('aria-pressed',String(!inspectNight&&+btn.dataset.hours===graphHours));
+      renderHistory();
+      window.scrollTo(0,0);
+    }
+    window.addEventListener('hashchange',navigate);
     for(const hint of document.querySelectorAll('.hint')){
       const open=()=>hint.classList.add('open'),close=()=>hint.classList.remove('open');
       hint.onpointerenter=e=>{if(e.pointerType==='mouse')open();};
@@ -1166,6 +1206,14 @@
       document.addEventListener('pointerdown',e=>{if(!hint.contains(e.target))close();});
       document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
     }
+    let activeMetric=1;
+    byId('week-metric').onclick=event=>{
+      const button=event.target.closest('button');
+      if(!button)return;
+      activeMetric=Number(button.dataset.tone);
+      for(const item of button.parentElement.children)item.setAttribute('aria-pressed',String(item===button));
+      if(historyAvailable)renderWeek(records(),lastNight(roomClock,bedMinute,wakeMinute));
+    };
     byId('week-mode').onchange=()=>{if(historyAvailable)renderWeek(records(),lastNight(roomClock,bedMinute,wakeMinute));};
     const trEn = (tr,en) => language === 'tr' ? tr : en;
     const minuteOfDay = seconds => ((Math.floor(seconds / 60) + 180) % 1440 + 1440) % 1440;
@@ -1289,6 +1337,7 @@
     }
     function renderWeek(rows,night) {
       const list=byId('week-list');
+      const openCoverage=new Set([...list.querySelectorAll('details[open]')].map(el=>el.dataset.metric));
       list.replaceChildren();
       byId('week-note').textContent=trEn('Seçili uyku programına göre son yedi tamamlanmış gece. Her sensörün yüzdesi, ölçüm alınan dakikaların referans aralığında geçen payıdır.','Last seven completed nights under the selected schedule. Each percentage is the share of that sensor’s recorded minutes within its reference range.');
       byId('ref-note').textContent=trEn(
@@ -1301,6 +1350,11 @@
         return {date:nightDate(end),samples:rows.filter(r=>r[0]>=start&&r[0]<end)};
       });
       const percent=byId('week-mode').value==='range',comments=[];
+      const combined=byId('all-metrics');
+      combined.textContent=trEn('Birlikte','Combined');
+      combined.parentElement.hidden=!percent;
+      if(!percent&&activeMetric===0)activeMetric=1;
+      for(const button of byId('week-metric').children)button.setAttribute('aria-pressed',String(Number(button.dataset.tone)===activeMetric));
       const metrics=[[1,t('Temperature'),'°C',15.6,19.4],[2,t('Humidity'),'%',30,50],[3,t('Light'),'lx',0,5]];
       const inside=(v,index,low,high)=>Number.isFinite(v)&&v>=low&&(index===3?v<high:v<=high);
       for(const [index,title,unit,low,high] of [...metrics,...(percent?[[0,trEn('Üç koşul birlikte','All three in range'),'%']]:[])]){
@@ -1308,7 +1362,7 @@
           const valid=samples.filter(r=>index?Number.isFinite(r[index]):metrics.every(([j])=>Number.isFinite(r[j])));
           if(!valid.length)return {date,n:0};
           const within=valid.filter(r=>index?inside(r[index],index,low,high):metrics.every(([j,,,l,h])=>inside(r[j],j,l,h))).length;
-          if(i===6&&index&&valid.length>=scheduledMinutes*0.8){
+          if(night[0]-(6-i)*86400===(reportStart||night[0])&&index&&valid.length>=scheduledMinutes*0.8){
             const below=valid.filter(r=>r[index]<low).length,above=valid.length-within-below;
             const labels=[[],[trEn('serin','cool'),trEn('sıcak','warm')],[trEn('kuru','dry'),trEn('nemli','humid')],['',trEn('aydınlık','bright')]][index];
             if(below)comments.push(below+trEn(' dk ',' min ')+labels[0]);
@@ -1317,17 +1371,49 @@
           }
           return {date,n:valid.length,value:percent?100*within/valid.length:valid.reduce((sum,r)=>sum+r[index],0)/valid.length};
         });
+        if(index!==activeMetric)continue;
         const chart=document.createElement('article'),head=document.createElement('h3'),bars=document.createElement('div');
-        chart.className='night-chart';bars.className='night-bars';head.textContent=title+' · '+(percent?'%':unit);
-        const values=data.filter(d=>d.n).map(d=>d.value),min=Math.min(0,...values),max=percent?100:Math.max(1,...values);
-        for(const {date,n,value} of data){
-          const col=document.createElement('div'),rail=document.createElement('span'),label=document.createElement('strong'),day=document.createElement('span'),coverage=document.createElement('small');
-          col.className='night-col';rail.className='night-rail';rail.setAttribute('aria-hidden','true');
-          if(n){const bar=document.createElement('i');bar.style.bottom=100*(Math.min(0,value)-min)/(max-min)+'%';bar.style.height=100*Math.abs(value)/(max-min)+'%';rail.append(bar);}
-          label.textContent=n?(percent?String(Math.round(value))+'%':sayi.format(value)):'—';day.textContent=date;coverage.textContent=n?n+trEn(' dk · ',' min · ')+coverageFormat.format(n/scheduledMinutes)+' · '+(n<scheduledMinutes?trEn('Kısmi kayıt','Partial record'):trEn('Tam kayıt','Complete record')):trEn('Kayıt yok','No data');
-          col.append(label,rail,day,coverage);bars.append(col);
+        chart.dataset.tone=index;chart.className='night-chart';bars.className='night-bars';
+        head.textContent=title+' · '+(percent?trEn('Hedefte geçen süre','Time in range'):trEn('Gece ortalaması','Nightly mean'));
+        const ref=document.createElement('p'),scroll=document.createElement('div');
+        ref.className='week-reference';scroll.className='week-scroll';scroll.append(bars);
+        const targets=['',trEn('15,6–19,4 °C','15.6–19.4 °C'),'30–50%','<5 lx'];
+        ref.textContent=(index?trEn('Hedef ','Target ')+targets[index]:trEn('Üç ölçüm de hedefte','All three measurements in range'))+
+          (percent?trEn(' · Kayıtlı dakikaların yüzdesi',' · Percentage of recorded minutes'):trEn(' · Gölgeli alan hedef aralığıdır',' · Shading marks the target range'));
+        const values=data.filter(d=>d.n).map(d=>d.value);
+        const min=percent?0:Math.min(low,...values),max=percent?100:Math.max(high,...values);
+        const y=v=>60-52*(v-min)/(max-min);
+        function shape(svg,tag,attrs){
+          const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+          for(const [key,val] of Object.entries(attrs))el.setAttribute(key,val);
+          svg.append(el);
         }
-        chart.append(head,bars);list.append(chart);
+        const details=document.createElement('details'),summary=document.createElement('summary'),days=document.createElement('ul');
+        details.className='night-coverage';details.dataset.metric=String(index);details.open=openCoverage.has(String(index));
+        const partial=data.filter(row=>row.n>0&&row.n<scheduledMinutes).length;
+        summary.textContent=trEn('Kayıt kapsamı','Recording coverage')+(partial?' · '+partial+trEn(' kısmi gece',' partial night(s)'):'');
+        details.append(summary,days);
+        for(const [offset,{date,n,value}] of data.entries()){
+          const col=document.createElement('a'),rail=document.createElementNS('http://www.w3.org/2000/svg','svg'),label=document.createElement('strong'),day=document.createElement('span'),coverage=document.createElement('small');
+          col.href='#night/'+(night[0]-(6-offset)*86400)+'/'+['lux','sicaklik','nem','lux'][index];col.className='night-col';rail.setAttribute('aria-hidden','true');rail.setAttribute('viewBox','0 0 100 68');rail.setAttribute('preserveAspectRatio','none');
+          if(!percent)shape(rail,'rect',{x:0,width:100,y:y(high),height:y(low)-y(high),fill:'var(--accent)',opacity:.16});
+          const state=document.createElement('em');
+          if(n){
+            const outside=!percent&&!inside(value,index,low,high);
+            const points=[];
+            if(data[offset-1]?.n)points.push('0,'+y((data[offset-1].value+value)/2));
+            points.push('50,'+y(value));
+            if(data[offset+1]?.n)points.push('100,'+y((data[offset+1].value+value)/2));
+            shape(rail,'polyline',{points:points.join(' '),fill:'none',stroke:'var(--accent)','stroke-width':2,'vector-effect':'non-scaling-stroke'});
+            shape(rail,'circle',{cx:50,cy:y(value),r:3.5,fill:outside?'var(--warning)':'var(--accent)'});
+            if(!percent){state.textContent=outside?(value<low?trEn('Düşük','Low'):trEn('Yüksek','High')):trEn('Uygun','In range');state.className=outside?'notice':'';}
+          }else state.textContent=trEn('Veri yok','No data');
+          label.textContent=n?(percent?coverageFormat.format(value/100):sayi.format(value)+' '+unit):'—';day.textContent=date;coverage.textContent=n?n+trEn(' dk · ',' min · ')+coverageFormat.format(n/scheduledMinutes)+' · '+(n<scheduledMinutes?trEn('Kısmi kayıt','Partial record'):trEn('Tam kayıt','Complete record')):trEn('Kayıt yok','No data');
+          const entry=document.createElement('li'),dateLabel=document.createElement('strong');
+          dateLabel.textContent=date;entry.append(dateLabel,coverage);days.append(entry);
+          col.title=coverage.textContent;col.append(rail,label,state,day);bars.append(col);
+        }
+        chart.append(head,ref,scroll,details);list.append(chart);
       }
       byId('night-stats').textContent=comments.length?comments.join(' · '):trEn('Gece yorumu için en az %80 kayıt kapsamı gerekir.','Night insights require at least 80% coverage.');
     }
@@ -1344,11 +1430,20 @@
     }
     function renderHistory(){
       if(!historyAvailable)return;
-      const rows=records(), night=lastNight(roomClock,bedMinute,wakeMinute);
+      const rows=records(), latest=lastNight(roomClock,bedMinute,wakeMinute);
+      const night=reportStart?[reportStart,reportStart+latest[1]-latest[0]]:latest;
       const n=rows.filter(row=>row[0]>=night[0]&&row[0]<night[1]);
       const nightLabel=nightDate(night[1])+' · '+clockText(bedMinute)+'–'+clockText(wakeMinute);
       byId('night-result').textContent=nightLabel+' · '+trEn('Kayıt kapsamı ','Recorded ')+n.length+'/'+((night[1]-night[0])/60)+trEn(' dk',' min');
-      renderWeek(rows,night);
+      renderWeek(rows,latest);
+      const means=['°C','%','lx'].map((unit,i)=>{
+        const values=n.map(row=>row[i+1]).filter(Number.isFinite);
+        return (values.length?sayi.format(values.reduce((a,b)=>a+b,0)/values.length):'—')+' '+unit;
+      });
+      byId('night-means').textContent=means.join(' · ');
+      byId('night-stats').hidden=false;
+      main.querySelector('[data-card=night]').textContent=n.length+trEn(' dk kayıt',' min recorded');
+      main.querySelector('[data-card=schedule]').textContent=clockText(bedMinute)+'–'+clockText(wakeMinute);
       const [start,end]=inspectNight?night:[roomClock-graphHours*3600,roomClock];
       const index={sicaklik:1,nem:2,lux:3}[selection],unit=['','°C','%','lx'][index];
       const samples=rows.filter(r=>r[0]>=start&&r[0]<=end);
@@ -1464,16 +1559,19 @@
       renderHistory();byId('graph').scrollIntoView({block:'start'});
     }
     byId('graph-metric').onchange=e=>showGraph(e.target.value,inspectNight);
-    byId('night-inspect').onclick=()=>showGraph('lux',true);
+    byId('night-inspect').onclick=()=>{if(roomClock)location.hash='night/'+(reportStart||lastNight(roomClock,bedMinute,wakeMinute)[0]);};
     for(const button of document.querySelectorAll('[data-hours]'))button.onclick=()=>{
-      graphHours=Number(button.dataset.hours);showGraph(selection);
+      graphHours=Number(button.dataset.hours);
+      if(reportStart)location.hash='graph-'+selection;
+      else showGraph(selection);
     };
-    for(const button of document.querySelectorAll('[data-history-metric]'))button.onclick=()=>showGraph(button.dataset.historyMetric);
-    const deepMetric=location.hash.slice(1);
-    if(['sicaklik','nem','lux'].some(k=>deepMetric==='graph-'+k)){
-      selection=deepMetric.slice(6);byId('graph-metric').value=selection;
-      requestAnimationFrame(()=>byId('graph').scrollIntoView());
+    for(const button of document.querySelectorAll('[data-history-metric]'))button.onclick=()=>{location.hash='graph-'+button.dataset.historyMetric;};
+    for(const card of main.querySelectorAll('[data-copy]:not([data-copy=""])')){
+      const source=byId(card.dataset.copy);
+      const sync=()=>{card.textContent=source.textContent;};
+      new MutationObserver(sync).observe(source,{subtree:true,childList:true,characterData:true});sync();
     }
+    navigate();
     guncelle();
     kayitlariGuncelle();
     havayiGuncelle();
