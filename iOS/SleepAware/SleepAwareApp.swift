@@ -200,7 +200,15 @@ private struct Dashboard: View {
             ?? (device.missingMeasurements.contains(measurement) ? "Sensör yanıt vermiyor" : "Ölçüm bekleniyor")
         let state: String
         if measurement == .humidity, let value, let range {
-            let humidityState = range.contains(value) ? "Hedefte" : (value < range.lowerBound ? "Kuru" : "Fazla nemli")
+            let humidityState: String
+            // Emphasize readings more than ten percentage points outside the target.
+            switch value {
+            case ..<(range.lowerBound - 10): humidityState = "Fazla kuru"
+            case ..<range.lowerBound: humidityState = "Kuru"
+            case ...range.upperBound: humidityState = "Hedefte"
+            case ...(range.upperBound + 10): humidityState = "Nemli"
+            default: humidityState = "Fazla nemli"
+            }
             state = humidityState + " · Hedef " + target
         } else {
             state = value != nil ? (range == nil ? target : target + " · " + readingState) : readingState
