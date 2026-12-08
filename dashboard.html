@@ -424,8 +424,11 @@
           <small><span data-i18n>Changing Wi-Fi can change the dashboard address. Find the new IP on the TFT Device page.</span></small>
         </section>
         <section class="panel" aria-labelledby="history"><h2 id="history" data-i18n>Measurement history</h2>
-          <div id="graph"><label for="graph-metric" data-i18n>Measurement</label>
-            <select id="graph-metric"><option value="sicaklik" data-i18n>Temperature</option><option value="nem" data-i18n>Humidity</option><option value="lux" selected data-i18n>Light</option></select>
+          <div id="graph"><div class="metric-switch" role="group" data-i18n-label aria-label="Measurement">
+              <button type="button" data-tone="1" data-graph-choice="sicaklik" aria-controls="history-chart" aria-pressed="false"><span aria-hidden="true">🌡️</span><span data-i18n>Temperature</span></button>
+              <button type="button" data-tone="2" data-graph-choice="nem" aria-controls="history-chart" aria-pressed="false"><span aria-hidden="true">💧</span><span data-i18n>Humidity</span></button>
+              <button type="button" data-tone="3" data-graph-choice="lux" aria-controls="history-chart" aria-pressed="true"><span aria-hidden="true">☀️</span><span data-i18n>Light</span></button>
+            </div>
             <span class="hint"><button type="button" data-i18n-label aria-label="More information" aria-describedby="graph-info"><span aria-hidden="true">i</span></button><span id="graph-info" role="tooltip"></span></span><div class="plot-row"><output id="picked" aria-live="polite"></output><svg id="history-chart" viewBox="0 0 545 156" tabindex="0" role="group"></svg></div>
             <div class="choices"><button type="button" data-hours="1" aria-pressed="false" data-i18n>Last 1 hour</button><button type="button" data-hours="3" aria-pressed="false" data-i18n>Last 3 hours</button><button type="button" data-hours="12" aria-pressed="true" data-i18n>Last 12 hours</button></div></div>
           <a id="gecmis-linki" class="export" download="SleepAware.csv" hidden><span aria-hidden="true">⇩</span> <span data-i18n>Download CSV</span></a>
@@ -1189,7 +1192,7 @@
       for(const el of main.children)el.hidden=detail && !['HEADER','SCRIPT'].includes(el.tagName);
       for(const [key,panel] of pages)panel.hidden=key!==page&&!(page==='sensor-baslik'&&key==='buton-baslik')&&!(page==='night'&&reportStart&&key==='history');
       byId('home-link').hidden=!detail;
-      if(metric || ['sicaklik','nem','lux'].includes(nightMetric)){selection=metric||nightMetric;byId('graph-metric').value=selection;}
+      if(metric || ['sicaklik','nem','lux'].includes(nightMetric)){selection=metric||nightMetric;syncGraphButtons(selection);}
       byId('night-inspect').hidden=!!reportStart;
       inspectNight=page==='night'&&!!reportStart;
       for(const btn of main.querySelectorAll('[data-hours]'))btn.setAttribute('aria-pressed',String(!inspectNight&&+btn.dataset.hours===graphHours));
@@ -1555,10 +1558,15 @@
     function showGraph(metric,night=false){
       selection=metric;inspectNight=night;
       for(const button of document.querySelectorAll('[data-hours]'))button.setAttribute('aria-pressed',String(!night&&Number(button.dataset.hours)===graphHours));
-      byId('graph-metric').value=metric;
+      syncGraphButtons(metric);
       renderHistory();byId('graph').scrollIntoView({block:'start'});
     }
-    byId('graph-metric').onchange=e=>showGraph(e.target.value,inspectNight);
+    function syncGraphButtons(metric){
+      for(const button of document.querySelectorAll('[data-graph-choice]'))
+        button.setAttribute('aria-pressed',String(button.dataset.graphChoice===metric));
+    }
+    for(const button of document.querySelectorAll('[data-graph-choice]'))
+      button.onclick=()=>showGraph(button.dataset.graphChoice,inspectNight);
     byId('night-inspect').onclick=()=>{if(roomClock)location.hash='night/'+(reportStart||lastNight(roomClock,bedMinute,wakeMinute)[0]);};
     for(const button of document.querySelectorAll('[data-hours]'))button.onclick=()=>{
       graphHours=Number(button.dataset.hours);
