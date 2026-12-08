@@ -198,7 +198,13 @@ private struct Dashboard: View {
         let inRange = value.flatMap { range?.contains($0) }
         let readingState = inRange.map { $0 ? "Hedef aralığında" : "Hedef dışında" }
             ?? (device.missingMeasurements.contains(measurement) ? "Sensör yanıt vermiyor" : "Ölçüm bekleniyor")
-        let state = value != nil ? (range == nil ? target : target + " · " + readingState) : readingState
+        let state: String
+        if measurement == .humidity, let value, let range {
+            let humidityState = range.contains(value) ? "Hedefte" : (value < range.lowerBound ? "Kuru" : "Fazla nemli")
+            state = humidityState + " · Hedef " + target
+        } else {
+            state = value != nil ? (range == nil ? target : target + " · " + readingState) : readingState
+        }
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
                 metricLabel(measurement.label, icon: icon, state: state, inRange: inRange)
