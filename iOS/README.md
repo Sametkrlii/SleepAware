@@ -21,3 +21,5 @@ Bu komutu depo kökünden çalıştır. iPhone’a yükleme için aşağıdaki X
 
 - [Xcode ile fiziksel aygıtta çalıştırma](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)
 - [iPhone’da Geliştirici Modu](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)
+
+Sürüm 1.3, ilk başarılı bağlantıdan sonra cihaz kimliğini saklar ve yeniden arar. Elle bağlantıyı kesmek o oturumda otomatik aramayı durdurur. Son kayıt zaman damgasıyla gösterilir. Gece özeti, uyku programı ve ölçüme dokununca açılan grafikler cihazın yerel web panelini kullanır.

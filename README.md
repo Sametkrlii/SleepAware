@@ -9,14 +9,16 @@ to English. Each panel remembers the language in the browser. The TFT also defau
 
 The dashboard shows live temperature, humidity and light readings, sensor status,
 the device clock and button press counts. The TFT has Clock, Measurements,
-Weather and Device pages. Night targets are 17–22 °C, 40–60% relative humidity
-and at most 5 lx. The Device page shows the current network and signal strength,
+Weather and Device pages. Adult sleep temperature is compared with 15.6–19.4 °C (60–67 °F), and indoor relative humidity with 30–50% throughout the day. The board stores the selected sleep window (initially 23:00–07:00, Istanbul time). Brown et al. recommend at-eye melanopic EDI ≥250 lx during the day, ≤10 lx during the three hours before bed and ≤1 lx during sleep. The BH1750 measures bedside photopic lux. The dashboard reports the fraction of night samples below 5 ordinary lx separately, using the dark-group boundary in the older-adult HEIJO-KYO observational study. It does not grade daytime lux against melanopic EDI.
+
+The comparison uses seven completed sleep windows under the selected schedule. Each recorded minute contributes one sample. Percentages use valid samples for each sensor, and the joint percentage uses minutes with all three readings. The device retains nine UTC date files to cover nights that cross midnight. Missing history is shown explicitly. Tap a chart or use its arrow keys to inspect a timestamped reading. Sources are linked in the panel.
+
+The Device page shows the current network and signal strength,
 whether the SHT31 and BH1750 are reporting, and whether each button has been
 detected since startup.
 
 Use the dashboard to choose a display page or switch between Automatic, Day and
-Night. **Preview page for 10 seconds** temporarily shows the selected page in
-night mode. **Sync time from Mac** sets the clock over USB.
+Night. The device synchronizes its clock over Wi-Fi.
 
 Use **Scan networks** and **Connect and save** to test a network and save it
 after a successful connection. **Save only** adds the network without testing it.
@@ -98,7 +100,9 @@ as the device has a local IP address. The clock is synced independently, and
 live weather is fetched over TLS after the clock is valid. After a restart,
 an available saved forecast is marked as cached until the live request succeeds.
 
-After editing `dashboard.html`, run `python3 embed_dashboard.py` before
+The header uses the local concept image in `design/cover-web.jpg`. Include that file under `design/` alongside `sleepaware_usb.py` and `dashboard.html` when installing the Mac service. The firmware embeds the image inside the compressed page.
+
+After editing the cover or `dashboard.html`, run `python3 embed_dashboard.py` before
 compiling the sketch. This generates the compressed page served by the ESP32.
 
 ### Direct access from a phone or laptop

@@ -189,6 +189,15 @@ def main():
                 return
             if urlsplit(self.path).path == '/':
                 self.reply(200, PAGE, 'text/html; charset=utf-8')
+            elif self.path == '/cover.jpg':
+                self.reply(200, Path(__file__).with_name('design').joinpath('cover-web.jpg').read_bytes(), 'image/jpeg')
+            elif urlsplit(self.path).path == '/api/history':
+                args = parse_qs(urlsplit(self.path).query)
+                try:
+                    day, offset = int(args['day'][0]), int(args['offset'][0])
+                except (ValueError, KeyError):
+                    return self.reply(400, {'mesaj': 'Invalid history request.'})
+                self.reply(*device.request(f'HISTORY {day} {offset}'))
             elif self.path == '/api/readings':
                 status, response = device.request('STATUS')
                 if status == 200:
@@ -216,14 +225,16 @@ def main():
                 '/api/wifi/baglan': 'JOIN',
                 '/api/wifi/unut': 'FORGET',
             }
-            if self.path in network_actions or self.path == '/api/weather':
+            if self.path in network_actions or self.path in ('/api/weather', '/api/schedule'):
                 try:
                     size = int(self.headers.get('Content-Length', '0'))
                     if not 0 < size <= 1024:
                         raise ValueError
                     fields = parse_qs(self.rfile.read(size).decode('utf-8'),
                                       keep_blank_values=True, errors='strict')
-                    if self.path == '/api/weather':
+                    if self.path == '/api/schedule':
+                        command = 'SCHEDULE {} {}'.format(int(fields['bed'][0]), int(fields['wake'][0]))
+                    elif self.path == '/api/weather':
                         city = int(fields['city'][0])
                         if not 0 <= city <= 6:
                             raise ValueError

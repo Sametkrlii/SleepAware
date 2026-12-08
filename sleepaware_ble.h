@@ -25,3 +25,5 @@ enum BleCihazBayragi : uint8_t {
 void bleCihazDurumunuYayinla(uint8_t sayfa, uint8_t bayraklar, int8_t rssi,
                            const uint8_t (&ip)[4], uint8_t istek, uint32_t zaman);
 void bleEkranDurumunuYayinla(bool geceModu, bool geceEkrani, uint8_t istek = 0);
+
+void bleIsikHedefiniYayinla(int hedef);

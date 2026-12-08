@@ -45,8 +45,9 @@ constexpr uint32_t UYKU_BASMA_MS = 1000;
 constexpr uint32_t GECE_BASMA_MS = 2000;
 constexpr uint32_t DOUBLE_TAP_MS = 400;
 constexpr uint32_t ON_IZLEME_MS = 10000;
-constexpr int GECE_BASLANGIC = 23;
-constexpr int GECE_BITIS = 7;
+uint16_t uykuBaslangici = 23 * 60, uyanmaDakikasi = 7 * 60;
+
+
 
 enum class TusOlayi { Yok, Kisa, Uzun };
 
@@ -185,6 +186,7 @@ float sonLux = NAN;
 
 enum class OlcumDurumu { VeriYok, Dusuk, Uygun, Yuksek, CokYuksek };
 OlcumDurumu aralikDurumu(float deger, float alt, float ust);
+int isikHedefi();
 OlcumDurumu sicaklikDurumu();
 OlcumDurumu nemDurumu();
 OlcumDurumu isikDurumu();
@@ -196,20 +198,33 @@ OlcumDurumu aralikDurumu(float deger, float alt, float ust) {
   return OlcumDurumu::Uygun;
 }
 
-OlcumDurumu sicaklikDurumu() { return aralikDurumu(sonSicaklik, 17, 22); }
-OlcumDurumu nemDurumu() { return aralikDurumu(sonNem, 40, 60); }
+OlcumDurumu sicaklikDurumu() { return isikHedefi() == -5 ? aralikDurumu(sonSicaklik, 15.6f, 19.4f) : OlcumDurumu::VeriYok; }
+OlcumDurumu nemDurumu() { return aralikDurumu(sonNem, 30, 50); }
+// Positive targets are daytime minimums, negative targets are evening/night maximums.
+bool uykuAraligi(int dakika) {
+  const int sure = (uyanmaDakikasi - uykuBaslangici + 1440) % 1440;
+  return (dakika - uykuBaslangici + 1440) % 1440 < sure;
+}
+
+int isikHedefi() {
+  time_t simdi = time(nullptr);
+  struct tm yerel;
+  if (simdi < GECERLI_SAAT_BASLANGICI || !localtime_r(&simdi, &yerel)) return 0;
+  const int dakika = yerel.tm_hour * 60 + yerel.tm_min;
+  if (uykuAraligi(dakika)) return -5;
+  return (uykuBaslangici - dakika + 1440) % 1440 <= 180 ? -10 : 250;
+}
+
 OlcumDurumu isikDurumu() {
-  if (!isfinite(sonLux)) return OlcumDurumu::VeriYok;
-  if (sonLux <= 5) return OlcumDurumu::Dusuk;
-  if (sonLux < 50) return OlcumDurumu::Uygun;
-  if (sonLux < 300) return OlcumDurumu::Yuksek;
-  return OlcumDurumu::CokYuksek;
+  const int hedef = isikHedefi();
+  if (hedef != -5 || !isfinite(sonLux)) return OlcumDurumu::VeriYok;
+  return sonLux < 5 ? OlcumDurumu::Uygun : OlcumDurumu::Yuksek;
 }
 
 int odaDurumu() {
-  if (!isfinite(sonSicaklik) || !isfinite(sonNem) || !isfinite(sonLux)) return -1;
+  if (!isfinite(sonSicaklik) || !isfinite(sonNem) || isikDurumu() == OlcumDurumu::VeriYok) return -1;
   return (sicaklikDurumu() == OlcumDurumu::Uygun) +
-         (nemDurumu() == OlcumDurumu::Uygun) + (isikDurumu() == OlcumDurumu::Dusuk);
+         (nemDurumu() == OlcumDurumu::Uygun) + (isikDurumu() == OlcumDurumu::Uygun);
 }
 
 enum class WifiDeneme { Bosta, Bekliyor, Baglaniyor };
@@ -525,6 +540,38 @@ int wifiSinyalSeviyesi(int rssi) {
   return rssi >= -60 ? 3 : rssi >= -72 ? 2 : 1;
 }
 
+void programKaydet(const String &deger) {
+  int yat, kalk, son = 0;
+  if (sscanf(deger.c_str(), "%d %d%n", &yat, &kalk, &son) != 2 || son != deger.length() ||
+      yat < 0 || yat >= 1440 || kalk < 0 || kalk >= 1440 || yat == kalk) {
+    wifiFormYaniti(400, "Invalid schedule.");
+    return;
+  }
+  if (yat != uykuBaslangici || kalk != uyanmaDakikasi) {
+    uint32_t yeni = (static_cast<uint32_t>(yat) << 16) | kalk;
+    if (!ayarlarHazir || ayarlar.putUInt("sleepWindow", yeni) != sizeof(yeni)) {
+      wifiFormYaniti(503, "Could not save the settings.");
+      return;
+    }
+    uykuBaslangici = yat;
+    uyanmaDakikasi = kalk;
+    ekranYenile = true;
+  }
+  jsonYanitVer(200, "{\"bed\":" + String(yat) + ",\"wake\":" + String(kalk) + "}");
+}
+
+void gecmisIstegi(const String &deger) {
+  long gun, konum;
+  int son = 0;
+  if (sscanf(deger.c_str(), "%ld %ld%n", &gun, &konum, &son) != 2 || son != deger.length() ||
+      gun < 0 || gun > 100000 || konum < 0 || konum > 200000) {
+    wifiFormYaniti(400, "Invalid history request.");
+    return;
+  }
+  if (!olcumBellekHazir) { wifiFormYaniti(503, "History unavailable"); return; }
+  jsonYanitVer(200, gecmisParcasi(gun, konum));
+}
+
 void olcumleriGonder() {
   char sicaklik[16], nem[16], lux[16], json[400];
   jsonDegeriYaz(sicaklik, sizeof(sicaklik), sonSicaklik);
@@ -532,9 +579,9 @@ void olcumleriGonder() {
   jsonDegeriYaz(lux, sizeof(lux), sonLux);
   snprintf(json, sizeof(json),
            "{\"sicaklik\":%s,\"nem\":%s,\"lux\":%s,\"sicaklikDurumu\":%d,\"nemDurumu\":%d,"
-           "\"luxDurumu\":%d,\"wifiMesaj\":\"%s\",\"wifiDeneme\":%s,\"wifiBagli\":%s}",
+           "\"luxDurumu\":%d,\"lightTarget\":%d,\"bed\":%u,\"wake\":%u,\"wifiMesaj\":\"%s\",\"wifiDeneme\":%s,\"wifiBagli\":%s}",
            sicaklik, nem, lux, static_cast<int>(sicaklikDurumu()), static_cast<int>(nemDurumu()),
-           static_cast<int>(isikDurumu()), wifiFormDurumu,
+           static_cast<int>(isikDurumu()), isikHedefi(), uykuBaslangici, uyanmaDakikasi, wifiFormDurumu,
            wifiDeneme == WifiDeneme::Bosta ? "false" : "true",
            wifiBagli ? "true" : "false");
   String sonuc = json;
@@ -575,6 +622,12 @@ void webYollariniAyarla() {
                      sizeof(DEVICE_DASHBOARD_GZIP));
   });
   webSunucusu.on("/api/olcumler", HTTP_GET, olcumleriGonder);
+  webSunucusu.on("/api/schedule", HTTP_POST, []() {
+    if (yerelPaneliDogrula()) programKaydet(webSunucusu.arg("bed") + " " + webSunucusu.arg("wake"));
+  });
+  webSunucusu.on("/api/history", HTTP_GET, []() {
+    gecmisIstegi(webSunucusu.arg("day") + " " + webSunucusu.arg("offset"));
+  });
   webSunucusu.on("/api/buttons", HTTP_GET, []() { jsonYanitVer(200, panelDurumuJson()); });
   webSunucusu.on("/api/wifi", HTTP_POST, wifiFormunuIsle);
   webSunucusu.on("/api/wifi/aglar", HTTP_POST, wifiTaramasiniBaslat);
@@ -718,7 +771,7 @@ void dogrudanAgiBaslat() {
     return;
   }
   paneliBaslat();
-  sayfa = Cihaz;
+  sayfayiSec(Cihaz);
   sayfayiOnIzle();
   Serial.printf("Direct dashboard active: http://%s/\n", WiFi.softAPIP().toString().c_str());
 }
@@ -930,7 +983,7 @@ void havaSehriSec(const String &metin) {
   ++havaSurumu;
   sonrakiHavaIstegi = millis();
   havaHatasi = false;
-  wifiFormYaniti(202, "The ESP32 is updating the forecast.");
+  wifiFormYaniti(202, "Updating the forecast.");
 }
 
 void havaVerisiniUygula(const InternetHavasi &veri, bool onbellekten) {
@@ -1026,6 +1079,8 @@ void usbKomut(const String &satir) {
   else if (istek.startsWith("SAVE ") || istek.startsWith("JOIN ") || istek.startsWith("FORGET ")) {
     kayitKomutunuIsle(istek);
   }
+  else if (istek.startsWith("SCHEDULE ")) programKaydet(istek.substring(9));
+  else if (istek.startsWith("HISTORY ")) gecmisIstegi(istek.substring(8));
   else if (istek == "STATUS") olcumleriGonder();
   else if (istek == "BUTTONS") jsonYanitVer(200, panelDurumuJson());
   else if (istek.startsWith("PANEL ")) panelKomutunuIsle(istek.substring(6));
@@ -1285,21 +1340,33 @@ void olcumleriCiz() {
   if (isfinite(sonSicaklik)) snprintf(degerler[0], 16, "%.1f\xF8" "C", sonSicaklik);
   if (isfinite(sonNem)) snprintf(degerler[1], 16, "%.1f%%", sonNem);
   if (isfinite(sonLux)) snprintf(degerler[2], 16, sonLux < 100 ? "%.1f lx" : "%.0f lx", sonLux);
-  const OlcumDurumu durumlar[] = {sicaklikDurumu(), nemDurumu(), isikDurumu()};
+  if (sayfa == Olcumler) {
+    ekran.fillRect(5, 115, 150, 10, ARKA_PLAN);
+    yazi(7, 116, 1, IKINCIL_YAZI, tftText("Sleep: 15.6-19.4 C", "Uyku: 15.6-19.4 C"));
+  }
+  const OlcumDurumu durumlar[] = {aralikDurumu(sonSicaklik, 15.6f, 19.4f), nemDurumu(), isikDurumu()};
   const char *etiketler[3][5] = {
     {tftText("No data", "Veri yok"), tftText("Cold", "Soguk"), tftText("In range", "Uygun"), tftText("Hot", "Sicak"), tftText("Hot", "Sicak")},
     {tftText("No data", "Veri yok"), tftText("Dry", "Kuru"), tftText("In range", "Uygun"), tftText("Humid", "Nemli"), tftText("Humid", "Nemli")},
-    {tftText("No data", "Veri yok"), tftText("Dark", "Karanlik"), tftText("Dim", "Los"), tftText("Lit", "Aydinlik"), tftText("Bright", "Parlak")}
+    {tftText("No data", "Veri yok"), tftText("Low", "Dusuk"), tftText("In range", "Uygun"), tftText("Bright", "Parlak"), tftText("Bright", "Parlak")}
   };
   for (int i = 0; i < 3; ++i) {
     if (sayfa == Olcumler) {
       int y = 33 + 30 * i;
       ekran.fillRect(25, y + 7, 48, 8, ARKA_PLAN);
       const OlcumDurumu durum = durumlar[i];
-      const bool geceyeUygun = i == 2 ? durum == OlcumDurumu::Dusuk : durum == OlcumDurumu::Uygun;
+      const bool geceyeUygun = durum == OlcumDurumu::Uygun;
       const uint16_t renk = durum == OlcumDurumu::VeriYok ? IKINCIL_YAZI :
                             geceyeUygun ? 0x87CD : 0xFED0;
-      yazi(25, y + 7, 1, renk, etiketler[i][static_cast<int>(durum)]);
+      const char *etiket = etiketler[i][static_cast<int>(durum)];
+      if (i == 2 && durum == OlcumDurumu::VeriYok && isfinite(sonLux)) {
+        // Descriptive ambient bands from Microsoft's Understanding and Interpreting Lux Values.
+        if (sonLux <= 50) etiket = tftText("Dark", "Karanlik");
+        else if (sonLux <= 400) etiket = tftText("Dim", "Los");
+        else if (sonLux <= 1000) etiket = tftText("Normal", "Normal");
+        else etiket = tftText("Bright", "Aydinlik");
+      }
+      yazi(25, y + 7, 1, renk, etiket);
       ekran.fillRect(73, y, 78, 16, ARKA_PLAN);
       int boy = strlen(degerler[i]) <= 6 ? 2 : 1;
       yazi(149 - 6 * boy * strlen(degerler[i]), y + (boy == 1 ? 4 : 0),
@@ -1323,9 +1390,10 @@ const char *havaAciklamasi(int kod) {
 
 void havaSimgesiCiz(int x, int y, int boy, int kod, bool gunduz) {
   uint16_t sari = ekranRengi(0xFED0), bulut = ekranRengi(0xBE7B), mavi = ekranRengi(0x6DDF);
-  if (kod == 0 && !gunduz) {
-    ekran.fillCircle(x, y, 5 * boy, sari);
-    ekran.fillCircle(x + 2 * boy, y - 2 * boy, 4 * boy, ARKA_PLAN);
+  if (kod <= 2 && !gunduz) {
+    const int my = kod == 0 ? y : y - 4 * boy;
+    ekran.fillCircle(x, my, 5 * boy, sari);
+    ekran.fillCircle(x + 2 * boy, my - 2 * boy, 4 * boy, ARKA_PLAN);
   } else if (kod <= 2) {
     int sx = kod == 0 ? x : x - 3 * boy;
     int sy = kod == 0 ? y : y - 3 * boy;
@@ -1521,7 +1589,7 @@ void ekranGuncelle(bool yeniOlcum) {
   time_t epoch = time(nullptr);
   struct tm simdi = {};
   otomatikGece = epoch >= GECERLI_SAAT_BASLANGICI && localtime_r(&epoch, &simdi) &&
-                 (simdi.tm_hour >= GECE_BASLANGIC || simdi.tm_hour < GECE_BITIS);
+                 uykuAraligi(simdi.tm_hour * 60 + simdi.tm_min);
   if (onIzleme && millis() - onIzlemeZamani >= ON_IZLEME_MS) onIzleme = false;
   bool gece = geceModu() && !onIzleme;
   if (gece != geceEkrani) {
@@ -1638,6 +1706,11 @@ void setup() {
   ayarlarHazir = ayarlar.begin("sleepaware", false);
   wifiProfilleriniYukle();
   if (ayarlarHazir) {
+    uint32_t program = ayarlar.getUInt("sleepWindow", (23U * 60 << 16) | (7 * 60));
+    if ((program >> 16) < 1440 && (program & 65535) < 1440 && (program >> 16) != (program & 65535)) {
+      uykuBaslangici = program >> 16;
+      uyanmaDakikasi = program & 65535;
+    }
     tftTurkish = ayarlar.getBool("tftTurkish", false);
     int kayitliSehir = ayarlar.getUChar("weatherCity", 0);
     if (kayitliSehir < HAVA_SEHIR_ADEDI) seciliHavaSehri = kayitliSehir;
@@ -1686,7 +1759,7 @@ void loop() {
     olcumGuncelle(isikOku(isikAdresi));
     bleOlcumYayinla(sonSicaklik, sonNem, sonLux);
     time_t zaman = time(nullptr);
-    if (zaman >= GECERLI_SAAT_BASLANGICI) gecmiseKaydet(zaman, sonSicaklik, sonNem, sonLux);
+    if (zaman >= GECERLI_SAAT_BASLANGICI) gecmiseKaydet(zaman, sonSicaklik, sonNem, sonLux, isikHedefi());
   }
   BleEkranKomutu bleKomutu{};
   if (!uykuBekliyor) {
@@ -1701,6 +1774,7 @@ void loop() {
   ekranGuncelle(olcumZamani);
   if (!uykuBekliyor) {
     const bool sayfaKomutu = bleKomutu.islem == BleEkranIslemi::Sayfa;
+    bleIsikHedefiniYayinla(isikHedefi());
     bleEkranDurumunuYayinla(geceModu(), geceEkrani, sayfaKomutu ? 0 : bleKomutu.istek);
     const time_t zaman = time(nullptr);
     static int8_t rssi = 0;

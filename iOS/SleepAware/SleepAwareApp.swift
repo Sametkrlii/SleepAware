@@ -1,13 +1,23 @@
 import SwiftUI
 import WebKit
 
-private let ink = Color(red: 0.09, green: 0.15, blue: 0.12)
-private let muted = Color(red: 0.31, green: 0.38, blue: 0.35)
-private let canvas = Color(red: 0.94, green: 0.95, blue: 0.92)
-private let cardBorder = Color(red: 0.86, green: 0.89, blue: 0.85)
-private let green = Color(red: 0.10, green: 0.30, blue: 0.22)
-private let heroGreen = Color(red: 0.08, green: 0.17, blue: 0.15)
-private let lime = Color(red: 0.87, green: 0.95, blue: 0.59)
+private func surfaceColor(_ day: UInt32, _ night: UInt32) -> Color {
+    Color(uiColor: UIColor { traits in
+        let rgb = traits.userInterfaceStyle == .dark ? night : day
+        return UIColor(red: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+                       blue: CGFloat(rgb & 255) / 255, alpha: 1)
+    })
+}
+
+private let ink = surfaceColor(0x192a35, 0xf0eadf)
+private let muted = surfaceColor(0x52616a, 0xbac2c3)
+private let canvas = surfaceColor(0xf4f0e7, 0x111b29)
+private let paper = surfaceColor(0xfffaf1, 0x1a2838)
+private let cardBorder = surfaceColor(0xd8d4c8, 0x374552)
+private let green = surfaceColor(0x385749, 0xc0d3b5)
+private let selectedSurface = surfaceColor(0xe1e9d9, 0x30483f)
+private let amber = surfaceColor(0xf4e5c9, 0x493b2d)
+private let navy = Color(red: 0.08, green: 0.13, blue: 0.19)
 
 @main
 struct SleepAwareApp: App {
@@ -18,7 +28,6 @@ struct SleepAwareApp: App {
             NavigationStack {
                 Dashboard(device: device)
             }
-            .preferredColorScheme(.light)
             .tint(green)
         }
     }
@@ -28,15 +37,29 @@ private struct Dashboard: View {
     @ObservedObject var device: SleepAwareConnection
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showWebPanel = false
+    @State private var panelSection = ""
 
     var body: some View {
+        ScrollViewReader { scroller in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
-                hero
-                metricGrid
-                screenPanel
-                if let status = device.deviceStatus { statusPanel(status) }
+                if device.isConnected {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Odanın durumu").font(.system(.largeTitle, design: .serif))
+                            .accessibilityAddTraits(.isHeader)
+                        if let updated = device.updated {
+                            Text("Son güncelleme · " + updated.formatted(date: .omitted, time: .standard))
+                                .font(.caption).foregroundStyle(muted)
+                        }
+                    }
+                    metricGrid
+                    sectionCards(scroller)
+                    screenPanel.id("display")
+                    if let status = device.deviceStatus { statusPanel(status) }
+                } else {
+                    welcome
+                }
             }
             .frame(maxWidth: 700)
             .padding(.horizontal, 16)
@@ -44,13 +67,14 @@ private struct Dashboard: View {
             .padding(.bottom, 30)
             .frame(maxWidth: .infinity)
         }
+        }
         .background(canvas.ignoresSafeArea())
         .foregroundStyle(ink)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showWebPanel) {
             NavigationStack {
                 if let address = device.deviceStatus?.localAddress,
-                   let url = URL(string: "http://\(address)/") {
+                   let url = URL(string: "http://\(address)/?lang=tr#\(panelSection)") {
                     LocalPanel(url: url)
                         .navigationTitle("SleepAware web paneli")
                         .navigationBarTitleDisplayMode(.inline)
@@ -76,11 +100,11 @@ private struct Dashboard: View {
             HStack(spacing: 10) {
                 Image(systemName: "moon.fill")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(lime)
+                    .foregroundStyle(.white)
                     .frame(width: 35, height: 35)
-                    .background(green, in: RoundedRectangle(cornerRadius: 10))
+                    .background(navy, in: RoundedRectangle(cornerRadius: 10))
                     .accessibilityHidden(true)
-                Text("SleepAware").font(.title3.weight(.heavy))
+                Text("SleepAware").font(.system(.title, design: .serif))
                 Spacer(minLength: 0)
                 if device.canDisconnect {
                     Button("Bağlantıyı kes", action: device.disconnect)
@@ -88,111 +112,158 @@ private struct Dashboard: View {
                         .frame(minHeight: 44)
                 }
             }
-            HStack(spacing: 7) {
-                badge(device.isConnected ? "BLE bağlı" : "BLE", active: device.isConnected,
-                      icon: "dot.radiowaves.left.and.right")
-                if let status = device.deviceStatus {
-                    badge(status.wifiConnected ? "Wi-Fi bağlı" : "Wi-Fi çevrimdışı", active: status.wifiConnected,
-                          icon: status.wifiConnected ? "wifi" : "wifi.slash")
-                }
-            }
-            .accessibilityElement(children: .contain)
-        }
-    }
-
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Cihaz paneli")
-                .font(.largeTitle.weight(.heavy))
-                .tracking(-1.6)
-                .accessibilityAddTraits(.isHeader)
-            Text(device.isConnected ? "SleepAware-Samet" : device.status)
-                .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.78))
-                .accessibilityAddTraits(.updatesFrequently)
-            if let clock = device.deviceStatus?.clock {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(clock.formatted(istanbulFormat.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
-                        .font(.system(size: 40, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(lime)
-                    Text(clock.formatted(istanbulFormat.day().month(.wide).weekday(.wide)))
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.78))
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("ESP32 saati, " + clock.formatted(istanbulFormat.hour().minute()))
-            }
-            if device.canSearch {
-                Button("SleepAware-Samet’i bul ve bağlan", action: device.find)
-                    .font(.subheadline.weight(.bold))
-                    .padding(.horizontal, 13)
-                    .frame(minHeight: 44)
-                    .foregroundStyle(heroGreen)
-                    .background(lime, in: RoundedRectangle(cornerRadius: 9))
-            }
-        }
-        .padding(22)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .foregroundStyle(.white)
-        .background(heroGreen, in: RoundedRectangle(cornerRadius: 22))
-    }
-
-    private var istanbulFormat: Date.FormatStyle {
-        .init(locale: Locale(identifier: "tr_TR"), timeZone: TimeZone(identifier: "Europe/Istanbul") ?? .current)
-    }
-
-    private var metricGrid: some View {
-        ViewThatFits(in: .horizontal) {
-            if !dynamicTypeSize.isAccessibilitySize {
-                HStack(alignment: .top, spacing: 8) {
-                    ForEach(Measurement.allCases) { measurement in
-                        metric(for: measurement).frame(minWidth: 95)
+            if device.isConnected {
+                let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                layout {
+                    badge(device.previewLabel ?? "Bluetooth bağlı", active: true, icon: "dot.radiowaves.left.and.right")
+                    if let status = device.deviceStatus {
+                        badge(status.wifiConnected ? "Wi-Fi bağlı" : "Wi-Fi çevrimdışı", active: status.wifiConnected,
+                              icon: status.wifiConnected ? "wifi" : "wifi.slash")
                     }
                 }
             }
-            VStack(spacing: 8) {
-                ForEach(Measurement.allCases) { metric(for: $0) }
-            }
         }
+    }
+
+    private static let cover: UIImage? = Bundle.main.url(forResource: "cover-mobile", withExtension: "jpg")
+        .flatMap { UIImage(contentsOfFile: $0.path) }
+
+    private var welcome: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Color.clear.aspectRatio(1.12, contentMode: .fit)
+                .overlay {
+                    if let cover = Self.cover {
+                        Image(uiImage: cover).resizable().scaledToFill().accessibilityHidden(true)
+                    }
+                }
+                .clipped()
+                .overlay(alignment: .bottomTrailing) {
+                    Text("Konsept görsel").font(.caption2).foregroundStyle(.white)
+                        .padding(5).background(navy.opacity(0.85), in: Capsule()).padding(10)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+            Text("Odanın durumu").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
+            Text("Sıcaklığı, nemi ve ışığı gör. Komodindeki ekranı telefonundan ayarla.")
+                .font(.body).foregroundStyle(muted)
+            Divider()
+            Label("SleepAware-Samet", systemImage: "dot.radiowaves.left.and.right")
+                .font(.headline)
+            Text(device.status).font(.subheadline).foregroundStyle(muted)
+                .accessibilityAddTraits(.updatesFrequently)
+            if let sample = device.lastSample {
+                Text("Son kayıt · " + sample).font(.caption).foregroundStyle(muted)
+            }
+            Button(action: device.find) {
+                Label("Bağlan", systemImage: "link").font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+            }
+            .buttonStyle(.plain).foregroundStyle(paper)
+            .background(green, in: RoundedRectangle(cornerRadius: 14))
+            .disabled(!device.canSearch)
+            .opacity(device.canSearch ? 1 : 0.65)
+        }
+    }
+
+    private var metricGrid: some View {
+        VStack(spacing: 0) {
+            ForEach(Measurement.allCases) { measurement in
+                Button {
+                    let section: String = switch measurement {
+                    case .temperature: "graph-sicaklik"
+                    case .humidity: "graph-nem"
+                    case .light: "graph-lux"
+                    }
+                    openPanel(section)
+                } label: {
+                    metric(for: measurement).padding(.horizontal, 16).padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityHint("Son 12 saati göster")
+                if measurement != .light { Divider().padding(.horizontal, 16) }
+            }
+        }.cardSurface()
     }
 
     private func metric(for measurement: Measurement) -> some View {
         let icon: String
         let target: String
-        let range: ClosedRange<Double>
+        let range: ClosedRange<Double>?
         switch measurement {
-        case .temperature: (icon, target, range) = ("thermometer.medium", "17–22 °C", 17...22)
-        case .humidity: (icon, target, range) = ("humidity", "%40–60", 40...60)
-        case .light: (icon, target, range) = ("sun.max", "≤5 lx", 0...5)
+        case .temperature: (icon, target, range) = ("thermometer.medium", "Uykuda 15,6–19,4 °C", device.lightTarget == -5 ? 15.6...19.4 : nil)
+        case .humidity: (icon, target, range) = ("humidity", "%30–50", 30...50)
+        case .light:
+            switch device.lightTarget {
+            case 250, -10:
+                let lux = device.measurements[.light] ?? 0
+                let description = lux <= 50 ? "Karanlık" : lux <= 400 ? "Loş" : lux <= 1000 ? "Normal" : "Aydınlık"
+                (icon, target, range) = ("lightbulb", description, nil)
+            case -5: (icon, target, range) = ("moon", "Gece · karanlık <5 lx", 0...Double(5).nextDown)
+            default: (icon, target, range) = ("clock", "Hedef bekleniyor", nil)
+            }
         }
         let value = device.measurements[measurement]
-        let inRange = value.map { range.contains($0) }
-        return VStack(alignment: .leading, spacing: 5) {
-            Label(measurement.label, systemImage: icon)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(muted)
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(device.displayValue(for: measurement)).font(.title2.weight(.bold)).monospacedDigit()
-                    if value != nil { Text(measurement.unit).font(.caption.weight(.semibold)).foregroundStyle(muted) }
-                }
-                Text(device.displayValue(for: measurement) + (value == nil ? "" : " " + measurement.unit))
-                    .font(.body.weight(.bold)).monospacedDigit()
+        let inRange = value.flatMap { range?.contains($0) }
+        let readingState = inRange.map { $0 ? "Hedef aralığında" : "Hedef dışında" }
+            ?? (device.missingMeasurements.contains(measurement) ? "Sensör yanıt vermiyor" : "Ölçüm bekleniyor")
+        let state = value != nil ? (range == nil ? target : target + " · " + readingState) : readingState
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                metricLabel(measurement.label, icon: icon, state: state, inRange: inRange)
+                Spacer(minLength: 12)
+                metricValue(measurement)
             }
-            Text(inRange.map { $0 ? "Uygun" : "Hedef dışı" } ??
-                 (device.missingMeasurements.contains(measurement) ? "Ölçüm yok" : "Bekleniyor"))
-                .font(.caption2.weight(.bold))
-                .padding(.horizontal, 5)
-                .padding(.vertical, 3)
-                .background(inRange.map { $0 ? Color(red: 0.88, green: 0.94, blue: 0.88) :
-                    Color(red: 0.96, green: 0.92, blue: 0.84) } ?? canvas, in: RoundedRectangle(cornerRadius: 5))
-            Text("Hedef " + target).font(.caption2).foregroundStyle(muted)
+            VStack(alignment: .leading, spacing: 6) {
+                metricLabel(measurement.label, icon: icon, state: state, inRange: inRange)
+                metricValue(measurement)
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
-        .padding(9)
-        .cardSurface()
         .accessibilityElement(children: .combine)
+        .accessibilityHint(target)
+    }
+
+    private func metricLabel(_ label: String, icon: String, state: String, inRange: Bool?) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).frame(width: 34, height: 34)
+                .background(inRange == false ? amber : selectedSurface, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.headline)
+                Text(state).font(.caption).foregroundStyle(muted)
+            }
+        }
+    }
+
+    private func metricValue(_ measurement: Measurement) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(device.displayValue(for: measurement)).font(.system(.largeTitle, design: .serif)).monospacedDigit()
+            Text(measurement.unit).font(.subheadline).foregroundStyle(muted)
+        }
+    }
+
+    private func openPanel(_ section: String) {
+        panelSection = section
+        showWebPanel = true
+    }
+
+    private func sectionCards(_ scroller: ScrollViewProxy) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)) {
+            sectionCard("Geceleri karşılaştır", "chart.bar") { openPanel("week") }
+            sectionCard("Dünden bu sabaha", "moon.stars") { openPanel("night") }
+            sectionCard("Uyku programı", "bed.double") { openPanel("schedule") }
+            sectionCard("TFT ekranı", "display") { scroller.scrollTo("display", anchor: .top) }
+            sectionCard("Dışarıda hava", "cloud") { openPanel("hava-baslik") }
+            sectionCard("Ölçüm geçmişi", "clock") { openPanel("history") }
+            sectionCard("Kayıtlı ağlar", "wifi") { openPanel("wifi-baslik") }
+        }
+    }
+
+    private func sectionCard(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
+                Image(systemName: icon).foregroundStyle(green)
+                    .padding(8).background(selectedSurface, in: RoundedRectangle(cornerRadius: 9))
+                Text(title).font(.subheadline.weight(.semibold))
+            }.padding(12).frame(maxWidth: .infinity, alignment: .leading).cardSurface()
+        }.buttonStyle(.plain)
     }
 
     private var screenPanel: some View {
@@ -203,8 +274,20 @@ private struct Dashboard: View {
                 badge(device.nightAppearance.map { $0 ? "Gece ekranı" : "Sayfa açık" } ?? "Bekleniyor",
                       active: device.nightAppearance != nil)
             }
+            Toggle(isOn: Binding(get: { device.nightMode == true }, set: {
+                device.setDisplayMode($0 ? .night : .day)
+            })) {
+                Label("Gece Modu", systemImage: "moon")
+            }
+            .disabled(!device.canSetNightMode)
+            .accessibilityValue(device.nightMode.map { $0 ? "Açık" : "Kapalı" } ?? "Bekleniyor")
+            .tint(Color(red: 0.32, green: 0.45, blue: 0.36))
+            if let message = device.commandMessage {
+                Text(message).font(.footnote).foregroundStyle(muted)
+            }
+            Divider()
             Text("Ekran sayfası").font(.subheadline.weight(.semibold)).foregroundStyle(muted)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
                 ForEach(DisplayPage.allCases) { page in
                     control(page.title, icon: page.icon, selected: device.deviceStatus?.page == page) {
                         device.setPage(page)
@@ -223,13 +306,6 @@ private struct Dashboard: View {
                         .disabled(!device.canSetNightMode)
                 }
             }
-            if device.nightMode == true, let page = device.deviceStatus?.page {
-                control("Sayfayı 10 saniye göster", icon: "eye") { device.setPage(page) }
-                    .disabled(!device.canSetPage)
-            }
-            if let message = device.commandMessage {
-                Text(message).font(.footnote).foregroundStyle(muted)
-            }
         }
         .padding(16)
         .cardSurface()
@@ -246,16 +322,16 @@ private struct Dashboard: View {
     private func statusPanel(_ status: DeviceStatus) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             heading("Cihaz durumu")
-            detail("ESP32 Wi-Fi", status.wifiConnected ? "Bağlı" : "Çevrimdışı")
+            detail("Wi-Fi", status.wifiConnected ? "Bağlı" : "Çevrimdışı")
             if status.wifiConnected, status.signal != 0 { detail("Sinyal", "\(status.signal) dBm") }
-            detail("Saat", status.clockReady ? "Hazır" : "Bekleniyor")
+            detail("Saat", status.clock?.formatted(date: .abbreviated, time: .shortened) ?? (status.clockReady ? "Hazır" : "Bekleniyor"))
             detail("Canlı hava", status.liveWeather ? "Güncel" : "Canlı veri yok")
             detail("Cihaz ağı", status.directNetwork ? "Açık" : "Kapalı")
             detail("SHT31", status.temperatureSensorReady ? "Ölçüm var" : "Ölçüm yok")
             detail("BH1750", status.lightSensorReady ? "Ölçüm var" : "Ölçüm yok")
             detail("Ölçüm geçmişi", status.historyReady ? "Hazır" : "Kullanılamıyor")
             if let address = status.localAddress {
-                control("Tam web panelini aç", icon: "globe") { showWebPanel = true }
+                control("Tam web panelini aç", icon: "globe") { openPanel("") }
                 Text(address).font(.caption.monospacedDigit()).foregroundStyle(muted)
             }
         }
@@ -264,7 +340,7 @@ private struct Dashboard: View {
     }
 
     private func heading(_ title: String) -> some View {
-        Text(title).font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader)
+        Text(title).font(.system(.title2, design: .serif)).accessibilityAddTraits(.isHeader)
     }
 
     private func detail(_ title: String, _ value: String) -> some View {
@@ -278,7 +354,7 @@ private struct Dashboard: View {
             .font(.caption.weight(.semibold))
             .foregroundStyle(active ? green : muted)
             .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(active ? Color(red: 0.87, green: 0.94, blue: 0.87) : cardBorder, in: Capsule())
+            .background(active ? selectedSurface : cardBorder, in: Capsule())
     }
 
     private func control(_ title: String, icon: String? = nil, selected: Bool = false,
@@ -304,7 +380,7 @@ private struct DashboardChoiceStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(selected ? green : ink)
-            .background(selected ? Color(red: 0.89, green: 0.94, blue: 0.81) : .white,
+            .background(selected ? selectedSurface : paper,
                         in: RoundedRectangle(cornerRadius: 9))
             .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(selected ? green.opacity(0.62) : cardBorder) }
             .contentShape(Rectangle())
@@ -314,7 +390,7 @@ private struct DashboardChoiceStyle: ButtonStyle {
 
 private extension View {
     func cardSurface() -> some View {
-        background(.white, in: RoundedRectangle(cornerRadius: 16))
+        background(paper, in: RoundedRectangle(cornerRadius: 16))
             .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(cardBorder) }
     }
 }
@@ -331,7 +407,7 @@ private struct LocalPanel: View {
                 ContentUnavailableView {
                     Label("Web paneli açılamadı", systemImage: "wifi.slash")
                 } description: {
-                    Text("iPhone’u ESP32 ile aynı Wi-Fi ağına bağla ve yerel ağ iznini kontrol et.")
+                    Text("iPhone’u SleepAware ile aynı Wi-Fi ağına bağla ve yerel ağ iznini kontrol et.")
                 } actions: {
                     Button("Tekrar dene") {
                         failed = false

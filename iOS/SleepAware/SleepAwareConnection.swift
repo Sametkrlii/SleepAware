@@ -57,7 +57,7 @@ enum DisplayPage: UInt8, CaseIterable, Identifiable {
         switch self {
         case .clock: "clock"
         case .measurements: "chart.bar"
-        case .weather: "cloud.sun"
+        case .weather: "cloud"
         case .device: "cpu"
         }
     }
@@ -140,13 +140,26 @@ final class SleepAwareConnection: NSObject, ObservableObject {
     private var commandTimeout: DispatchWorkItem?
     private var connectionTimeout: DispatchWorkItem?
 
+    @Published private(set) var updated: Date?
+    private(set) var previewLabel: String?
+    @Published private(set) var lightTarget: Int?
+    @Published private(set) var lastSample: String?
+    private let targetUUID = sleepAwareUUID("9")
+    private var observesTarget = false
+    private var automaticSearch = false
+    private var pausedReconnect = false
+    private var retry: DispatchWorkItem?
+    private var lastSnapshotSave = Date.distantPast
+    private let savedPeerKey = "roomPeripheral"
+    private let snapshotKey = "roomLastSample"
+
     var isConnected: Bool { phase == .connected }
     var displayMode: DisplayMode? {
         if deviceStatus?.automaticMode == true { return .automatic }
         return nightMode.map { $0 ? .night : .day }
     }
     var canSearch: Bool { phase == .idle }
-    var canDisconnect: Bool { phase == .scanning || phase == .connecting || phase == .connected }
+    var canDisconnect: Bool { previewLabel == nil && (phase == .scanning || phase == .connecting || phase == .connected) }
     var canSetNightMode: Bool {
         phase == .connected && displaySubscribed && nightMode != nil && pendingRequest == nil
     }
@@ -157,6 +170,19 @@ final class SleepAwareConnection: NSObject, ObservableObject {
 
     override init() {
         super.init()
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("-sample-room") {
+            previewLabel = "Önizleme · Örnek veri"
+            phase = .connected
+            measurements = [.temperature: 20.7, .humidity: 56.4, .light: 2.5]
+            updated = Date()
+            nightMode = false
+            nightAppearance = false
+            deviceStatus = DeviceStatus(bytes: [1, 255, 198, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+            return
+        }
+        #endif
+        lastSample = UserDefaults.standard.string(forKey: snapshotKey)
         central = CBCentralManager(delegate: self, queue: .main)
     }
 
@@ -165,14 +191,31 @@ final class SleepAwareConnection: NSObject, ObservableObject {
     }
 
     func find() {
+        pausedReconnect = false
+        startSearch(automatic: false)
+    }
+
+    private func scheduleReconnect() {
+        retry?.cancel()
+        guard !pausedReconnect, UserDefaults.standard.string(forKey: savedPeerKey) != nil else { return }
+        let task = DispatchWorkItem { [weak self] in self?.startSearch(automatic: true) }
+        retry = task
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: task)
+    }
+
+    private func startSearch(automatic: Bool) {
         guard canSearch, central.state == .poweredOn else { return }
+        retry?.cancel()
+        automaticSearch = automatic
         phase = .scanning
-        status = "Aranıyor…"
+        status = automatic ? "Kayıtlı cihaz aranıyor…" : "Aranıyor…"
         central.scanForPeripherals(withServices: [serviceUUID])
         scheduleConnectionTimeout(after: 12, message: "Cihaz bulunamadı. Kartın açık olduğunu kontrol et.")
     }
 
     func disconnect() {
+        pausedReconnect = true
+        retry?.cancel()
         endSession(message: "Bağlantı kesildi")
     }
 
@@ -215,6 +258,9 @@ final class SleepAwareConnection: NSObject, ObservableObject {
     }
 
     private func clearValues() {
+        lightTarget = nil
+        observesTarget = false
+        updated = nil
         measurements = [:]
         missingMeasurements = []
         nightMode = nil
@@ -248,6 +294,7 @@ final class SleepAwareConnection: NSObject, ObservableObject {
             central.cancelPeripheralConnection(peripheral)
         } else {
             phase = .idle
+            scheduleReconnect()
         }
     }
 
@@ -268,6 +315,7 @@ extension SleepAwareConnection: CBCentralManagerDelegate {
             if phase == .unavailable {
                 status = "Bağlı değil"
                 phase = .idle
+                if !pausedReconnect, UserDefaults.standard.string(forKey: savedPeerKey) != nil { startSearch(automatic: true) }
             }
         case .poweredOff: showUnavailable("Bluetooth kapalı")
         case .unauthorized: showUnavailable("SleepAware için Bluetooth iznini Ayarlar’dan aç.")
@@ -279,6 +327,7 @@ extension SleepAwareConnection: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didDiscover candidate: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         guard phase == .scanning else { return }
+        if automaticSearch && candidate.identifier.uuidString != UserDefaults.standard.string(forKey: savedPeerKey) { return }
         // The service is in the primary advertisement. The name may arrive
         // later in the scan response, so a missing name is valid.
         if let name = advertisementData[CBAdvertisementDataLocalNameKey] as? String,
@@ -313,6 +362,7 @@ extension SleepAwareConnection: CBCentralManagerDelegate {
         connectionTimeout = nil
         clearValues()
         phase = .idle
+        scheduleReconnect()
     }
 }
 
@@ -324,7 +374,7 @@ extension SleepAwareConnection: CBPeripheralDelegate {
             return
         }
         device.discoverCharacteristics(Measurement.allCases.map(\.uuid) +
-                                       [displayUUID, commandUUID, deviceStatusUUID, pageCommandUUID], for: service)
+                                       [displayUUID, commandUUID, deviceStatusUUID, pageCommandUUID, targetUUID], for: service)
     }
 
     func peripheral(_ device: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
@@ -337,6 +387,8 @@ extension SleepAwareConnection: CBPeripheralDelegate {
             endSession(message: "Kartın BLE yazılımı bu uygulamayla uyumlu değil.")
             return
         }
+        observesTarget = characteristics.contains { $0.uuid == targetUUID }
+        if observesTarget { readable.insert(targetUUID) }
         displayCharacteristic = display
         commandCharacteristic = command
         if let deviceStatus = characteristics.first(where: { $0.uuid == deviceStatusUUID && $0.properties.contains(.indicate) }),
@@ -360,9 +412,10 @@ extension SleepAwareConnection: CBPeripheralDelegate {
         subscriptions.insert(characteristic.uuid)
         if characteristic.uuid == displayUUID { displaySubscribed = true }
         device.readValue(for: characteristic)
-        let expectedSubscriptions = Measurement.allCases.count + (supportsPageControl ? 2 : 1)
+        let expectedSubscriptions = Measurement.allCases.count + (supportsPageControl ? 2 : 1) + (observesTarget ? 1 : 0)
         if subscriptions.count == expectedSubscriptions {
             phase = .connected
+            UserDefaults.standard.set(device.identifier.uuidString, forKey: savedPeerKey)
             status = "Bağlı"
             connectionTimeout?.cancel()
             connectionTimeout = nil
@@ -372,6 +425,7 @@ extension SleepAwareConnection: CBPeripheralDelegate {
     func peripheral(_ device: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         guard peripheral === device, phase == .connecting || phase == .connected else { return }
         if let measurement = Measurement.allCases.first(where: { $0.uuid == characteristic.uuid }) {
+            updated = Date()
             guard error == nil, let data = characteristic.value, let string = String(data: data, encoding: .utf8),
                   let value = Double(string), value.isFinite else {
                 measurements.removeValue(forKey: measurement)
@@ -380,6 +434,15 @@ extension SleepAwareConnection: CBPeripheralDelegate {
             }
             missingMeasurements.remove(measurement)
             measurements[measurement] = value
+            if Date().timeIntervalSince(lastSnapshotSave) >= 15 && measurements.count == Measurement.allCases.count {
+                let stamp = Date().formatted(date: .abbreviated, time: .shortened)
+                let values = Measurement.allCases.map { displayValue(for: $0) + " " + $0.unit }
+                lastSample = stamp + " · " + values.joined(separator: " / ")
+                UserDefaults.standard.set(lastSample, forKey: snapshotKey)
+                lastSnapshotSave = Date()
+            }
+        } else if characteristic.uuid == targetUUID {
+            lightTarget = characteristic.value.flatMap { String(data: $0, encoding: .utf8) }.flatMap(Int.init)
         } else if characteristic.uuid == displayUUID, error == nil, let data = characteristic.value {
             let bytes = Array(data)
             guard bytes.count == 3, bytes[0] <= 1, bytes[1] <= 1 else { return }

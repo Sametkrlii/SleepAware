@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Embed the shared dashboard in ESP32 flash. Run after editing dashboard.html."""
+import base64
 import gzip
 from pathlib import Path
 
 directory = Path(__file__).resolve().parent
-payload = gzip.compress((directory / "dashboard.html").read_bytes(), mtime=0)
+cover = base64.b64encode((directory / "design" / "cover-web.jpg").read_bytes())
+page = (directory / "dashboard.html").read_bytes().replace(b'url("cover.jpg")', b'url("data:image/jpeg;base64,' + cover + b'")')
+payload = gzip.compress(page, mtime=0)
 rows = [
     "  " + ", ".join(f"0x{byte:02x}" for byte in payload[start:start + 16]) + ","
     for start in range(0, len(payload), 16)

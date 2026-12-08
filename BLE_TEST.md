@@ -76,3 +76,7 @@ Kaynak koddan dönmek için `stable-before-bluetooth` (`8c2ab60`) etiketini ayr�
 - Son ESP32 derlemesi 1.754.243 / 2.097.152 bayt. Yazma özeti doğrulandı. USB ve yerel Wi-Fi ilk açılışta 12 saatlik canlı tahmini `failed: false` ve `cached: false` ile döndürdü. Cihazın kendi Wi-Fi ağı açıkken iki ek yenileme de geçti. CSV’de BLE öncesi geçmiş kayıtları görüldü.
 - Adaptörde son testte Wi-Fi 4,6 saniyede bağlandı, saat 5,3 saniyede ve ilk canlı tahmin 6,6 saniyede hazırdı. iPhone’dan Gece ve Otomatik geçişleri yerel panelin bildirdiği TFT durumunda gözlendi. iPhone’daki web paneli İstanbul için 21.30 ölçüm saatli 3,1 °C tahminini gösterdi. Adaptörde ek yenileme de 12 saatlik canlı tahmin döndürdü.
 - Kaynak geri dönüş noktası `stable-ble-1.2`. Bu sürümün ESP32 uygulama imajının SHA-256 özeti `1ecb6587320b23ee748b8d59970c9a43724961511019efc0a2cb60564c375c52`.
+
+1.3 sürümünde …B369 (Read/Notify) kartın geçerli ışık hedefini UTF-8 ondalık sayı olarak iletir. Pozitif değer alt sınır, negatif değer üst sınırdır. Saat hazır değilken değer 0 olur.
+
+Yapı 6: B369 değeri 250 (gündüz) veya -10 (akşam) ise büyüklük göz hizasında melanopik referanstır. -5 uyku döneminde komodin sensörünün <5 lx karşılaştırmasını, 0 saat beklemeyi belirtir.

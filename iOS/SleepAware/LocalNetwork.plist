@@ -31,6 +31,6 @@
 		</dict>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>SleepAware, ESP32’nin tam web panelini açmak için yerel Wi-Fi ağını kullanır.</string>
+	<string>SleepAware, cihazın tam web panelini açmak için yerel Wi-Fi ağını kullanır.</string>
 </dict>
 </plist>

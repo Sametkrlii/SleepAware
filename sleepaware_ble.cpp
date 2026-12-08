@@ -17,6 +17,7 @@ const BLEUUID cihazUuid("DF14889E-34D0-4BB5-B43C-723837EFB367");
 const BLEUUID sayfaKomutUuid("DF14889E-34D0-4BB5-B43C-723837EFB368");
 
 BLECharacteristic sicaklikOzelligi, nemOzelligi, luxOzelligi, ekranOzelligi, cihazOzelligi;
+BLECharacteristic hedefOzelligi;
 QueueHandle_t ekranKomutuKuyrugu = nullptr;
 bool bleHazir = false;
 
@@ -61,11 +62,12 @@ void bleBaslat(const char *cihazAdi) {
   nemOzelligi = servis.createCharacteristic(nemUuid, olcumOzellikleri, BLEPermission::ReadOpen);
   luxOzelligi = servis.createCharacteristic(luxUuid, olcumOzellikleri, BLEPermission::ReadOpen);
   ekranOzelligi = servis.createCharacteristic(ekranUuid, BLEProperty::Read | BLEProperty::Indicate, BLEPermission::ReadOpen);
+  hedefOzelligi = servis.createCharacteristic(BLEUUID("DF14889E-34D0-4BB5-B43C-723837EFB369"), olcumOzellikleri, BLEPermission::ReadOpen);
   auto komut = servis.createCharacteristic(komutUuid, BLEProperty::Write, BLEPermission::WriteEncrypted);
   cihazOzelligi = servis.createCharacteristic(cihazUuid, BLEProperty::Read | BLEProperty::Indicate, BLEPermission::ReadOpen);
   auto sayfaKomutu = servis.createCharacteristic(sayfaKomutUuid, BLEProperty::Write, BLEPermission::WriteEncrypted);
   if (!sicaklikOzelligi || !nemOzelligi || !luxOzelligi || !ekranOzelligi || !komut ||
-      !cihazOzelligi || !sayfaKomutu) {
+      !hedefOzelligi || !cihazOzelligi || !sayfaKomutu) {
     Serial.println("SleepAware BLE characteristics failed.");
     return;
   }
@@ -145,4 +147,13 @@ void bleCihazDurumunuYayinla(uint8_t sayfa, uint8_t bayraklar, int8_t rssi,
   cihazOzelligi.setValue(durum, sizeof(durum));
   durum[7] = istek;
   cihazOzelligi.indicate(durum, sizeof(durum));
+}
+
+void bleIsikHedefiniYayinla(int hedef) {
+  static int onceki = -999;
+  if (!bleHazir || hedef == onceki) return;
+  onceki = hedef;
+  String metin(hedef);
+  hedefOzelligi.setValue(reinterpret_cast<const uint8_t *>(metin.c_str()), metin.length());
+  hedefOzelligi.notify();
 }

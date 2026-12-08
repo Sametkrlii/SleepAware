@@ -16,7 +16,7 @@ QueueHandle_t havaSonuclari = nullptr;
 
 namespace {
 constexpr long GUN_SANIYE = 86400;
-constexpr int SAKLAMA_GUNU = 7;
+constexpr int SAKLAMA_GUNU = 9;
 constexpr size_t HAVA_YANIT_SINIRI = 10000;
 // ISRG Root YR, https://letsencrypt.org/certs/gen-y/root-yr.pem
 constexpr char HAVA_KOK_SERTIFIKASI[] = R"PEM(-----BEGIN CERTIFICATE-----
@@ -260,7 +260,7 @@ bool gecmisBaslat(Preferences &ayarlar, bool ayarlarHazir) {
 
 time_t sonOlcumKaydi() { return sonKayit; }
 
-void gecmiseKaydet(time_t zaman, float sicaklik, float nem, float lux) {
+void gecmiseKaydet(time_t zaman, float sicaklik, float nem, float lux, int hedef) {
   if (!gecmisHazir || (!isfinite(sicaklik) && !isfinite(nem) && !isfinite(lux))) return;
   static long sonDakika = -1;
   static long takipGunu = -1;
@@ -281,8 +281,8 @@ void gecmiseKaydet(time_t zaman, float sicaklik, float nem, float lux) {
   yazilabilirOlcum(isi, sizeof(isi), sicaklik);
   yazilabilirOlcum(nemMetni, sizeof(nemMetni), nem);
   yazilabilirOlcum(isik, sizeof(isik), lux);
-  int uzunluk = snprintf(satir, sizeof(satir), "%lld,%s,%s,%s\n",
-                        static_cast<long long>(zaman), isi, nemMetni, isik);
+  int uzunluk = snprintf(satir, sizeof(satir), "%lld,%s,%s,%s,%d\n",
+                        static_cast<long long>(zaman), isi, nemMetni, isik, hedef);
   File dosya = LittleFS.open(yol, "a");
   if (dosya && uzunluk > 0 && uzunluk < sizeof(satir) && dosya.print(satir) == uzunluk) {
     dosya.close();
@@ -290,6 +290,21 @@ void gecmiseKaydet(time_t zaman, float sicaklik, float nem, float lux) {
     sonKayit = zaman;
     sonHata = 0;
   } else sonHata = millis();
+}
+
+String gecmisParcasi(long gun, long konum) {
+  char yol[32], veri[3073];
+  kayitYolu(gun, yol, sizeof(yol));
+  File dosya = LittleFS.open(yol, "r");
+  size_t n = 0;
+  if (dosya && konum < dosya.size() && dosya.seek(konum)) {
+    n = dosya.readBytes(veri, min(sizeof(veri) - 1, dosya.size() - static_cast<size_t>(konum)));
+  }
+  veri[n] = 0;
+  String csv(veri);
+  csv.replace("\n", "\\n");
+  return "{\"csv\":\"" + csv + "\",\"next\":" + String(konum + n) +
+         ",\"more\":" + (dosya && dosya.available() ? "true}" : "false}");
 }
 
 void gecmisiIndir(WebServer &sunucu) {
@@ -321,10 +336,18 @@ void gecmisiIndir(WebServer &sunucu) {
     char yol[32], tampon[1024];
     kayitYolu(gunler[i], yol, sizeof(yol));
     File dosya = LittleFS.open(yol, "r");
+    int kolon = 0;  // Keep the existing four-column CSV download.
     while (dosya && dosya.available() && sunucu.client().connected()) {
       size_t sayi = dosya.readBytes(tampon, sizeof(tampon));
       if (!sayi) break;
-      sunucu.sendContent(tampon, sayi);
+      size_t cikti = 0;
+      for (size_t j = 0; j < sayi; ++j) {
+        const char c = tampon[j];
+        if (c == '\n') kolon = 0;
+        else if (c == ',') ++kolon;
+        if (kolon < 4) tampon[cikti++] = c;
+      }
+      if (cikti) sunucu.sendContent(tampon, cikti);
     }
   }
   sunucu.sendContent("");

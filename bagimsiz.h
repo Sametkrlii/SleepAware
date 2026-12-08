@@ -35,5 +35,7 @@ void havaGoreviniBaslat();
 String havaDurumuJson(int sehir, const InternetHavasi &hava, bool hata, bool onbellekten);
 bool gecmisBaslat(Preferences &ayarlar, bool ayarlarHazir);
 time_t sonOlcumKaydi();
-void gecmiseKaydet(time_t zaman, float sicaklik, float nem, float lux);
+void gecmiseKaydet(time_t zaman, float sicaklik, float nem, float lux, int hedef);
 void gecmisiIndir(WebServer &sunucu);
+
+String gecmisParcasi(long gun, long konum);
