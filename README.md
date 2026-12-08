@@ -1,4 +1,24 @@
-# SleepAware USB demo
+# SleepAware
+
+SleepAware, yatak odasındaki sıcaklığı, bağıl nemi ve ışığı izleyen bir ESP32‑C3 projesidir. Ölçümleri cihazın TFT ekranından, yerel web panelinden veya iPhone’dan takip edebilirsin.
+
+![SleepAware için hazırlanan kavramsal kapak görseli](design/cover-web.jpg)
+
+## Odanın durumunu izle
+
+SHT31 sıcaklık ve nemi, BH1750 ise ışığı ölçer. Web panelinde son 12 saati inceleyebilir, CSV indirebilir ve son yedi gecenin ölçümlerini karşılaştırabilirsin. Her ölçümün kendi sekmesi vardır. Gölgeli bant referans aralığını, her nokta bir gecenin ortalamasını gösterir.
+
+![Nem sekmesinde yedi gecenin karşılaştırması](design/screens/seven-nights.png)
+
+## Cihaza bağlan
+
+- **Wi‑Fi:** Yerel ağdan veya cihazın kendi ağından web panelini aç. Cihaz internete bağlıyken saati ve hava tahminini alır.
+- **USB:** Mac üzerindeki USB servisi çalışırken paneli `http://localhost:8080/` adresinde aç.
+- **iPhone:** SwiftUI uygulamasından **SleepAware-Samet** cihazına Bluetooth ile bağlan. Canlı ölçümleri oku, TFT sayfasını seç ve gece modunu değiştir. [Xcode kurulumu](iOS/README.md) · [BLE protokolü ve test notları](BLE_TEST.md)
+
+<img src="design/screens/iphone-dark.png" alt="SleepAware iPhone uygulamasının koyu görünümü" width="300">
+
+## USB paneli ve teknik notlar
 
 Connect the ESP32-C3 to your Mac over USB and open http://localhost:8080/.
 Opening `dashboard.html` directly redirects to the same address. The Mac USB
