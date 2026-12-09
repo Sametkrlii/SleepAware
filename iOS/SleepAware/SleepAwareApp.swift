@@ -45,7 +45,7 @@ private struct Dashboard: View {
     @State private var showDisplay = false
     @State private var showStatus = false
     @State private var showWebPanel = false
-    @State private var panelSection = ""
+    @State private var localPage: DevicePage?
 
     var body: some View {
         ScrollView {
@@ -90,12 +90,15 @@ private struct Dashboard: View {
             ScrollView {
                 if let status = device.deviceStatus { statusPanel(status).padding() }
                 else { Text("Cihaz durumu bekleniyor") }
-                Button("Sensörler ve fiziksel butonlar") { openPanel("sensor-baslik") }
+                Button("Sensörler ve fiziksel butonlar") { localPage = .sensors }
             }.navigationTitle("Cihaz durumu").background(canvas)
+        }
+        .navigationDestination(item: $localPage) { page in
+            DevicePageView(page: page, address: device.deviceStatus?.localAddress ?? (device.deviceStatus?.directNetwork == true ? "192.168.4.1" : nil))
         }
         .navigationDestination(isPresented: $showWebPanel) {
             if let address = device.deviceStatus?.localAddress,
-               let url = URL(string: "http://\(address)/?lang=tr#\(panelSection)") {
+               let url = URL(string: "http://\(address)/?lang=tr") {
                 LocalPanel(url: url).navigationTitle("SleepAware").navigationBarTitleDisplayMode(.inline)
             } else {
                 ContentUnavailableView("Yerel ağ bağlantısı yok", systemImage: "wifi.slash")
@@ -257,22 +260,17 @@ private struct Dashboard: View {
         }
     }
 
-    private func openPanel(_ section: String) {
-        panelSection = section
-        showWebPanel = true
-    }
-
     private var sectionCards: some View {
         VStack(alignment: .leading, spacing: 10) {
             heading("Oda ve çevre")
             sectionCard("Ölçüm geçmişi", "chart.xyaxis.line", "1 · 3 · 12 saat") { showHistory = true }
-            sectionCard("Dışarıda hava", "cloud", device.deviceStatus?.liveWeather == true ? "Güncel" : "Tahmin") { openPanel("hava-baslik") }
+            sectionCard("Dışarıda hava", "cloud", device.deviceStatus?.liveWeather == true ? "Güncel" : "Tahmin") { localPage = .weather }
             heading("Gece ve uyku")
             sectionCard("Gece raporu", "moon.stars", "Son gece ve haftalık karşılaştırma") { showNight = true }
-            sectionCard("Uyku programı", "bed.double", "Yatma ve uyanma saatleri") { openPanel("schedule") }
+            sectionCard("Uyku programı", "bed.double", "Yatma ve uyanma saatleri") { localPage = .schedule }
             heading("Cihaz ve bağlantı")
             sectionCard("TFT ekran", "display", device.displayMode?.title ?? "Bekleniyor") { showDisplay = true }
-            sectionCard("Bağlantılar", "wifi", device.deviceStatus?.wifiConnected == true ? "Wi-Fi bağlı" : "Wi-Fi ayarları") { openPanel("wifi-baslik") }
+            sectionCard("Bağlantılar", "wifi", device.deviceStatus?.wifiConnected == true ? "Wi-Fi bağlı" : "Wi-Fi ayarları") { localPage = .wifi }
             sectionCard("Cihaz durumu", "sensor", device.isConnected ? "Bluetooth bağlı" : "Bağlantı yok") { showStatus = true }
         }
     }
@@ -356,7 +354,7 @@ private struct Dashboard: View {
             detail("BH1750", status.lightSensorReady ? "Ölçüm var" : "Ölçüm yok")
             detail("Ölçüm geçmişi", status.historyReady ? "Hazır" : "Kullanılamıyor")
             if let address = status.localAddress {
-                control("Tam web panelini aç", icon: "globe") { openPanel("") }
+                control("Tam web panelini aç", icon: "globe") { showWebPanel = true }
                 Text(address).font(.caption.monospacedDigit()).foregroundStyle(muted)
             }
         }
