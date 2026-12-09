@@ -241,3 +241,153 @@ struct HistoryScreen: View {
         }.padding().cardSurface()
     }
 }
+
+private struct NightMetric {
+    let metric: Measurement
+    let count, below, above: Int
+    let mean: Double?
+    let target: String
+    var inside: Int { count - below - above }
+    var percent: Double? { count > 0 ? 100 * Double(inside) / Double(count) : nil }
+    init(_ metric: Measurement, rows: [RoomSample]) {
+        self.metric = metric
+        let values = rows.compactMap { $0.value(metric) }
+        count = values.count
+        mean = values.isEmpty ? nil : values.reduce(0,+) / Double(values.count)
+        let low, high: Double
+        switch metric {
+        case .temperature: (low,high,target) = (15.6,19.4,"15,6–19,4 °C")
+        case .humidity: (low,high,target) = (30,50,"%30–50")
+        case .light: (low,high,target) = (0,5,"<5 lx")
+        }
+        below = values.filter { $0 < low }.count
+        above = values.filter { metric == .light ? $0 >= high : $0 > high }.count
+    }
+}
+
+private struct NightSummary: Identifiable {
+    let interval: Range<Int>
+    let metrics: [NightMetric]
+    let recorded: Int
+    var id: Int { interval.lowerBound }
+    var date: String { stamp(interval.upperBound, day: true) }
+    var minutes: Int { interval.count / 60 }
+    init(_ interval: Range<Int>, _ snapshot: RoomSnapshot) {
+        self.interval = interval
+        let rows = snapshot.rows.filter { interval.contains($0.epoch) }
+        recorded = rows.count
+        metrics = Measurement.allCases.map { NightMetric($0, rows: rows) }
+    }
+    var coverage: String {
+        if metrics.allSatisfy({ $0.count == 0 }) { return "Kayıt yok" }
+        return metrics.contains { $0.count < minutes } ? "Kısmi kayıt" : "Tam kayıt"
+    }
+    var highlight: String {
+        var longest = 0
+        var result = ""
+        for item in metrics {
+            for (count, direction) in [(item.below,"altındaydı"),(item.above,"üzerindeydi")] where count > longest {
+                longest = count
+                let name = item.metric == .humidity ? "Nem" : item.metric.label
+                result = "\(name) \(count) dakika hedefin \(direction)."
+            }
+        }
+        if longest > 0 { return result }
+        return coverage == "Kayıt yok" ? "Bu gece için kayıt yok." : "Kaydedilen tüm ölçümler hedefteydi."
+    }
+}
+
+struct NightScreen: View {
+    @EnvironmentObject var archive: RoomArchive
+    var interval: Range<Int>?
+    var metric: Measurement = .light
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if let data = archive.snapshot {
+                    let night = NightSummary(interval ?? data.clock.lastNight, data)
+                    Text(night.date+" · "+night.coverage).font(.headline)
+                    Text(night.highlight).font(.title3.bold())
+                    Text("\(stamp(night.id))–\(stamp(night.interval.upperBound)) · \(night.recorded)/\(night.minutes) dk kayıt").font(.caption)
+                    ForEach(night.metrics, id: \.metric) { item in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(item.metric.label, systemImage: item.metric.icon).foregroundStyle(item.metric.color)
+                            if let mean = item.mean {
+                                Text("Gece ortalaması · "+decimal((mean*10).rounded()/10)+" "+item.metric.unit)
+                                    .font(.headline)
+                                ProgressView(value: Double(item.inside), total: Double(item.count)).tint(item.metric.color)
+                                Text("Hedef \(item.target) · \(item.inside)/\(item.count) dk hedefte").font(.caption)
+                            } else { Text("Ölçüm yok") }
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding().cardSurface()
+                    }
+                    NavigationLink("Geceyi incele") { HistoryScreen(metric: metric, night: night.interval) }
+                    if interval == nil { NavigationLink("Geceleri karşılaştır") { WeekScreen() } }
+                }
+                SyncStatus()
+            }.padding()
+        }.background(canvas).navigationTitle("Gece raporu")
+        .task { if interval == nil { await archive.sync() } }
+    }
+}
+
+private struct WeekScreen: View {
+    @EnvironmentObject var archive: RoomArchive
+    @State private var metric: Measurement = .temperature
+    @State private var timeMode = false
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                MetricButtons(metric: $metric)
+                Picker("Karşılaştırma", selection: $timeMode) {
+                    Text("Gece ortalaması").tag(false)
+                    Text("Hedefte geçen süre").tag(true)
+                }.pickerStyle(.segmented)
+                if let data = archive.snapshot {
+                    let latest = data.clock.lastNight
+                    let nights = (0..<7).map { index in
+                        let offset = (6-index)*86400
+                        return NightSummary((latest.lowerBound-offset)..<(latest.upperBound-offset),data)
+                    }
+                    let unit = timeMode ? "%" : metric.unit
+                    Text(metric.label+" · "+unit).font(.headline)
+                    Chart {
+                        ForEach(Array(nights.enumerated()), id: \.offset) { index, night in
+                            if let item = night.metrics.first(where: { $0.metric == metric }),
+                               let value = timeMode ? item.percent : item.mean {
+                                BarMark(x: .value("Gece", index), y: .value(metric.label, value))
+                                    .foregroundStyle(metric.color).cornerRadius(4)
+                            }
+                        }
+                    }.chartXScale(domain: -0.5...6.5)
+                    .chartXAxis { AxisMarks(values: Array(0..<7)) { tick in
+                        if let index = tick.as(Int.self) { AxisValueLabel { Text(nights[index].date).font(.caption2) } }
+                    }}.chartYAxis { AxisMarks(position: .leading) }.frame(height: 180)
+                    .chartOverlay { proxy in GeometryReader { geo in
+                        if let frame = proxy.plotFrame {
+                            HStack(spacing: 0) {
+                                ForEach(nights) { night in
+                                    NavigationLink { NightScreen(interval: night.interval, metric: metric) } label: { Color.clear.contentShape(Rectangle()) }
+                                        .accessibilityLabel(night.date+" gece raporu")
+                                }
+                            }.frame(width: geo[frame].width,height: geo[frame].height).position(x: geo[frame].midX,y: geo[frame].midY)
+                        }
+                    }}
+                    ForEach(nights.reversed()) { night in
+                        NavigationLink {
+                            NightScreen(interval: night.interval, metric: metric)
+                        } label: {
+                            let item = night.metrics.first { $0.metric == metric }
+                            let value = timeMode ? item?.percent : item?.mean
+                            HStack {
+                                VStack(alignment: .leading) { Text(night.date); Text(night.coverage).font(.caption) }
+                                Spacer()
+                                Text(value.map { decimal(($0*10).rounded()/10)+" "+unit } ?? "—")
+                                Image(systemName:"chevron.right").font(.caption)
+                            }.padding(.vertical,5)
+                        }
+                    }
+                }
+            }.padding()
+        }.background(canvas).navigationTitle("Geceleri karşılaştır")
+    }
+}

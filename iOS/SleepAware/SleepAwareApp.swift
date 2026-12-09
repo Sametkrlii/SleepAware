@@ -21,6 +21,7 @@ private let navy = Color(red: 0.08, green: 0.13, blue: 0.19)
 
 @main
 struct SleepAwareApp: App {
+    @StateObject private var archive = RoomArchive()
     @StateObject private var device = SleepAwareConnection()
 
     var body: some Scene {
@@ -28,6 +29,7 @@ struct SleepAwareApp: App {
             NavigationStack {
                 Dashboard(device: device)
             }
+            .environmentObject(archive)
             .tint(green)
         }
     }
@@ -36,8 +38,9 @@ struct SleepAwareApp: App {
 private struct Dashboard: View {
     @ObservedObject var device: SleepAwareConnection
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @StateObject private var archive = RoomArchive()
+    @EnvironmentObject private var archive: RoomArchive
     @State private var selectedMetric: Measurement = .light
+    @State private var showNight = false
     @State private var showHistory = false
     @State private var showDisplay = false
     @State private var showStatus = false
@@ -62,6 +65,7 @@ private struct Dashboard: View {
                 } else {
                     welcome
                     Button("Ölçüm geçmişi") { showHistory = true }
+                    Button("Gece raporu") { showNight = true }
                 }
             }
             .frame(maxWidth: 700)
@@ -73,9 +77,11 @@ private struct Dashboard: View {
         .background(canvas.ignoresSafeArea())
         .foregroundStyle(ink)
         .toolbar(.hidden, for: .navigationBar)
-        .environmentObject(archive)
+        .navigationDestination(isPresented: $showNight) {
+            NightScreen()
+        }
         .navigationDestination(isPresented: $showHistory) {
-            HistoryScreen(metric: selectedMetric).environmentObject(archive)
+            HistoryScreen(metric: selectedMetric)
         }
         .onAppear { archive.configure(address: device.deviceStatus?.localAddress) }
         .onChange(of: device.deviceStatus?.localAddress) { _, address in archive.configure(address: address) }
@@ -264,7 +270,7 @@ private struct Dashboard: View {
             sectionCard("Ölçüm geçmişi", "chart.xyaxis.line", "1 · 3 · 12 saat") { showHistory = true }
             sectionCard("Dışarıda hava", "cloud", device.deviceStatus?.liveWeather == true ? "Güncel" : "Tahmin") { openPanel("hava-baslik") }
             heading("Gece ve uyku")
-            sectionCard("Gece raporu", "moon.stars", "Son gece ve haftalık karşılaştırma") { openPanel("night") }
+            sectionCard("Gece raporu", "moon.stars", "Son gece ve haftalık karşılaştırma") { showNight = true }
             sectionCard("Uyku programı", "bed.double", "Yatma ve uyanma saatleri") { openPanel("schedule") }
             heading("Cihaz ve bağlantı")
             sectionCard("TFT ekran", "display", device.displayMode?.title ?? "Bekleniyor") { showDisplay = true }
