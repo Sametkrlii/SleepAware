@@ -1636,9 +1636,8 @@ void ekranGuncelle(bool yeniOlcum) {
           yazi(25, y + 1, 1, VURGU, etiketler[i]);
         } else {
           int x = 5 + 53 * i;
-          const bool showIcon = i != 1 || tftTurkish;
-          if (showIcon) sensorIkonu(x, 96, i);
-          yazi(showIcon ? x + 14 : x, 98, 1, VURGU, etiketler[i]);
+          sensorIkonu(x, 96, i);
+          yazi(x + 14, 98, 1, VURGU, i == 1 ? tftText("Humid.", "Nem") : etiketler[i]);
         }
       }
     }
