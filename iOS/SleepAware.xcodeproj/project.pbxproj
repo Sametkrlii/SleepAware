@@ -11,6 +11,7 @@
 		1288FDC1EF00000000000001 = {isa = PBXBuildFile; fileRef = 1288FDC1EF00000000000002; };
 		67F7FA881BBD40850C9E3F01 /* SleepAwareApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F042676CBD02F3BA6247D3C2 /* SleepAwareApp.swift */; };
 		B203492B51FE645488C62D0C /* SleepAwareConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 865AAC250AE3318D8C312745 /* SleepAwareConnection.swift */; };
+		CD5000000000000000000002 /* RoomHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD5000000000000000000001 /* RoomHistory.swift */; };
 		CA2925BBE7D5EDACDAA248FE /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 82BCFED33E23B988363E06AD /* Foundation.framework */; };
 /* End PBXBuildFile section */
 
@@ -19,6 +20,7 @@
 		1288FDC1EF00000000000002 = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "cover-mobile.jpg"; sourceTree = "<group>"; };
 		82BCFED33E23B988363E06AD /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		865AAC250AE3318D8C312745 /* SleepAwareConnection.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SleepAwareConnection.swift; sourceTree = "<group>"; };
+		CD5000000000000000000001 /* RoomHistory.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoomHistory.swift; sourceTree = "<group>"; };
 		B5DF474E045BF907B6FE2D5D /* SleepAware.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SleepAware.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F042676CBD02F3BA6247D3C2 /* SleepAwareApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SleepAwareApp.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -75,6 +77,7 @@
 				1288FDC1EF00000000000002,
 				F042676CBD02F3BA6247D3C2 /* SleepAwareApp.swift */,
 				865AAC250AE3318D8C312745 /* SleepAwareConnection.swift */,
+				CD5000000000000000000001 /* RoomHistory.swift */,
 			);
 			path = SleepAware;
 			sourceTree = "<group>";
@@ -151,6 +154,7 @@
 			files = (
 				67F7FA881BBD40850C9E3F01 /* SleepAwareApp.swift in Sources */,
 				B203492B51FE645488C62D0C /* SleepAwareConnection.swift in Sources */,
+				CD5000000000000000000002 /* RoomHistory.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

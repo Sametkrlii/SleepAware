@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-private func surfaceColor(_ day: UInt32, _ night: UInt32) -> Color {
+func surfaceColor(_ day: UInt32, _ night: UInt32) -> Color {
     Color(uiColor: UIColor { traits in
         let rgb = traits.userInterfaceStyle == .dark ? night : day
         return UIColor(red: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
@@ -11,7 +11,7 @@ private func surfaceColor(_ day: UInt32, _ night: UInt32) -> Color {
 
 private let ink = surfaceColor(0x192a35, 0xf0eadf)
 private let muted = surfaceColor(0x52616a, 0xbac2c3)
-private let canvas = surfaceColor(0xf4f0e7, 0x111b29)
+let canvas = surfaceColor(0xf4f0e7, 0x111b29)
 private let paper = surfaceColor(0xfffaf1, 0x1a2838)
 private let cardBorder = surfaceColor(0xd8d4c8, 0x374552)
 private let green = surfaceColor(0x385749, 0xc0d3b5)
@@ -36,6 +36,9 @@ struct SleepAwareApp: App {
 private struct Dashboard: View {
     @ObservedObject var device: SleepAwareConnection
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @StateObject private var archive = RoomArchive()
+    @State private var selectedMetric: Measurement = .light
+    @State private var showHistory = false
     @State private var showDisplay = false
     @State private var showStatus = false
     @State private var showWebPanel = false
@@ -58,6 +61,7 @@ private struct Dashboard: View {
                     sectionCards
                 } else {
                     welcome
+                    Button("Ölçüm geçmişi") { showHistory = true }
                 }
             }
             .frame(maxWidth: 700)
@@ -69,6 +73,12 @@ private struct Dashboard: View {
         .background(canvas.ignoresSafeArea())
         .foregroundStyle(ink)
         .toolbar(.hidden, for: .navigationBar)
+        .environmentObject(archive)
+        .navigationDestination(isPresented: $showHistory) {
+            HistoryScreen(metric: selectedMetric).environmentObject(archive)
+        }
+        .onAppear { archive.configure(address: device.deviceStatus?.localAddress) }
+        .onChange(of: device.deviceStatus?.localAddress) { _, address in archive.configure(address: address) }
         .navigationDestination(isPresented: $showDisplay) {
             ScrollView { screenPanel.padding() }.navigationTitle("TFT ekran").background(canvas)
         }
@@ -162,12 +172,8 @@ private struct Dashboard: View {
         VStack(spacing: 0) {
             ForEach(Measurement.allCases) { measurement in
                 Button {
-                    let section: String = switch measurement {
-                    case .temperature: "graph-sicaklik"
-                    case .humidity: "graph-nem"
-                    case .light: "graph-lux"
-                    }
-                    openPanel(section)
+                    selectedMetric = measurement
+                    showHistory = true
                 } label: {
                     metric(for: measurement).padding(.horizontal, 16).padding(.vertical, 10)
                         .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
@@ -255,7 +261,7 @@ private struct Dashboard: View {
     private var sectionCards: some View {
         VStack(alignment: .leading, spacing: 10) {
             heading("Oda ve çevre")
-            sectionCard("Ölçüm geçmişi", "chart.xyaxis.line", "1 · 3 · 12 saat") { openPanel("history") }
+            sectionCard("Ölçüm geçmişi", "chart.xyaxis.line", "1 · 3 · 12 saat") { showHistory = true }
             sectionCard("Dışarıda hava", "cloud", device.deviceStatus?.liveWeather == true ? "Güncel" : "Tahmin") { openPanel("hava-baslik") }
             heading("Gece ve uyku")
             sectionCard("Gece raporu", "moon.stars", "Son gece ve haftalık karşılaştırma") { openPanel("night") }
@@ -403,7 +409,7 @@ private struct DashboardChoiceStyle: ButtonStyle {
     }
 }
 
-private extension View {
+extension View {
     func cardSurface() -> some View {
         background(paper, in: RoundedRectangle(cornerRadius: 16))
             .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(cardBorder) }
