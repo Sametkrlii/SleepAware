@@ -64,8 +64,6 @@ private struct Dashboard: View {
                     sectionCards
                 } else {
                     welcome
-                    Button("Ölçüm geçmişi") { showHistory = true }
-                    Button("Gece raporu") { showNight = true }
                 }
             }
             .frame(maxWidth: 700)
