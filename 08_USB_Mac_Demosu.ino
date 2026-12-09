@@ -1553,7 +1553,7 @@ void cihazSayfasiniCiz() {
   ekran.drawFastHLine(9, 67, 142, CERCEVE);
   const bool isiVar = shtHazir && isfinite(sonSicaklik) && isfinite(sonNem);
   const bool isikVar = isfinite(sonLux);
-  cihazSatiri(74, tftText("Temp/RH SHT31", "Isi/nem SHT31"), isiVar ? tftText("Reading", "Olcum var") : tftText("No reading", "Olcum yok"), isiVar ? 0x87CD : 0xFCAB);
+  cihazSatiri(74, tftText("Temp/Humidity", "Isi/nem SHT31"), isiVar ? tftText("Reading", "Olcum var") : tftText("No reading", "Olcum yok"), isiVar ? 0x87CD : 0xFCAB);
   cihazSatiri(87, tftText("Light BH1750", "Isik BH1750"), isikVar ? tftText("Reading", "Olcum var") : tftText("No reading", "Olcum yok"), isikVar ? 0x87CD : 0xFCAB);
   cihazTusunuCiz(100, tftText("Button 1", "Buton 1"), ekranButonu.basili, ekranButonu.sayac);
   cihazTusunuCiz(113, tftText("Button 2", "Buton 2"), geceButonu.basili, geceButonu.sayac);
@@ -1636,8 +1636,9 @@ void ekranGuncelle(bool yeniOlcum) {
           yazi(25, y + 1, 1, VURGU, etiketler[i]);
         } else {
           int x = 5 + 53 * i;
-          sensorIkonu(x, 96, i);
-          yazi(x + 14, 98, 1, VURGU, i == 0 ? tftText("Temp", "Isi") : i == 1 ? "RH" : tftText("Light", "Isik"));
+          const bool showIcon = i != 1 || tftTurkish;
+          if (showIcon) sensorIkonu(x, 96, i);
+          yazi(showIcon ? x + 14 : x, 98, 1, VURGU, etiketler[i]);
         }
       }
     }
