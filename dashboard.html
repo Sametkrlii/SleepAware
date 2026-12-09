@@ -918,9 +918,17 @@
     });
     const olcumYorumlari = {
       sicaklik: ['', t("Cold"), t("In range"), t("Hot")],
-      nem: ['', t("Dry"), t("In range"), t("Too humid")],
+      nem: [],
       lux: ['', t("Below target"), t("In range"), t("Above target")]
     };
+
+    function humidityLabel(value) {
+      if (value < 20) return trEn('Fazla kuru', 'Too dry');
+      if (value < 30) return trEn('Kuru', 'Dry');
+      if (value <= 50) return trEn('Hedefte', 'In range');
+      if (value <= 60) return trEn('Nemli', 'Humid');
+      return trEn('Fazla nemli', 'Too humid');
+    }
 
     const saatBicimi = new Intl.DateTimeFormat(locale, {
       timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit', hour12: false
@@ -1137,6 +1145,11 @@
           document.getElementById(alan).textContent = Number.isFinite(veri?.[alan]) ? sayi.format(veri[alan]) : '—';
           const kod = veri?.[alan + 'Durumu'];
           const yorum = document.getElementById(alan + '-yorum');
+          if (alan === 'nem' && Number.isFinite(veri?.nem)) {
+            yorum.textContent = humidityLabel(veri.nem);
+            yorum.dataset.level = veri.nem >= 30 && veri.nem <= 50 ? 'target' : 'notice';
+            continue;
+          }
           yorum.textContent = (Number.isFinite(veri?.[alan]) && yorumlar[kod]) || (veri ? t("No reading") : t("Waiting for the device"));
           yorum.dataset.level = !Number.isFinite(veri?.[alan]) || !yorumlar[kod] ? '' :
             kod === 2 ? 'target' : 'notice';
