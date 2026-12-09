@@ -1637,7 +1637,7 @@ void ekranGuncelle(bool yeniOlcum) {
         } else {
           int x = 5 + 53 * i;
           sensorIkonu(x, 96, i);
-          yazi(x + 14, 98, 1, VURGU, i == 1 ? tftText("Humid.", "Nem") : etiketler[i]);
+          yazi(x + 14, 98, 1, VURGU, i == 1 ? tftText("RH", "Nem") : etiketler[i]);
         }
       }
     }
