@@ -248,7 +248,7 @@ bool mdnsHazir = false;
 bool dogrudanAgHazir = false;
 bool panelHazir = false;
 bool dogrudanInternetIstendi = false;
-constexpr size_t DOGRUDAN_PAROLA_UZUNLUGU = 8;
+constexpr size_t DOGRUDAN_PAROLA_UZUNLUGU = 12;
 char dogrudanAgParolasi[DOGRUDAN_PAROLA_UZUNLUGU + 1] = {};
 uint32_t ilkWifiMs = 0, ilkSaatMs = 0, ilkHavaMs = 0;
 const char *wifiFormDurumu = "";

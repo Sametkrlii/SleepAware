@@ -1,8 +1,20 @@
 # SleepAware
 
-SleepAware, yatak odasındaki sıcaklığı, bağıl nemi ve ışığı izleyen bir ESP32‑C3 projesidir. Ölçümleri cihazın TFT ekranından, yerel web panelinden veya iPhone’dan takip edebilirsin.
+SleepAware, yatak odasının sıcaklığını, nemini ve ışığını ölçen bir ESP32‑C3 prototipidir. Cihaz ölçümleri kendi ekranında gösterir ve dakikalık geçmişi saklar. Yerel web paneli ve SwiftUI iPhone uygulaması üzerinden son yedi geceyi karşılaştırabilir, TFT sayfasını ve gece modunu değiştirebilirsin.
 
-![SleepAware için hazırlanan kavramsal kapak görseli](design/cover-web.jpg)
+**Güncel sürüm** bu deponun varsayılan dalı olan `feature/bluetooth` üzerinde geliştiriliyor. `main` ve `stable-before-bluetooth` etiketi, Bluetooth eklenmeden önceki Wi‑Fi sürümünü gösterir.
+
+![SleepAware web panelinde örnek verilerle sekiz saatlik gece raporu](design/screens/night-report-example.png)
+
+## Hızlı başlangıç
+
+| Elindeki kurulum | İlk adım |
+|---|---|
+| Yazılım yüklü SleepAware | Aynı Wi‑Fi ağında cihazın TFT ekranında gösterdiği yerel IP adresini tarayıcıda aç. |
+| ESP32‑C3 ve Mac | Kartı USB ile bağla. Arduino IDE’de bu klasördeki sketch’i, aşağıdaki kart ayarları ve bölüm tablosuyla derle. Seri monitörü kapatıp depo kökünde `python3 sleepaware_usb.py` çalıştır. Paneli `http://localhost:8080/` adresinde aç. |
+| iPhone ve Mac | Xcode’da `iOS/SleepAware.xcodeproj` dosyasını aç. İmzalama takımını ve iPhone’u seçip **Run** düğmesine bas. Canlı ölçümler ve ekran kontrolü BLE üzerinden, geçmiş eşitlemesi yerel Wi‑Fi üzerinden çalışır. |
+
+Firmware, Arduino-ESP32 4.0.0 ile **ESP32C3 Dev Module** hedefi için derlendi. Arduino Library Manager üzerinden **Adafruit SHT31 Library**, **Adafruit GFX Library**, **Adafruit ST7735 and ST7789 Library**, bunların bağımlılıkları ve **ESP_SSLClient 3.1.4** kurulmalı. Arduino IDE sketch’i aynı adlı klasörde bekler. Klonlarken `git clone https://github.com/Sametkrlii/SleepAware.git 08_USB_Mac_Demosu` komutunu kullanabilirsin.
 
 ## Odanın durumunu izle
 
@@ -57,7 +69,7 @@ network to view live readings, a 12-hour forecast and the city setting. The
 default city is Istanbul. Weather data older than 30 minutes is marked stale.
 
 The device records one sample per minute while its clock is valid and retains
-the last seven UTC calendar days. Use **Download CSV** on the device-hosted
+the last nine UTC calendar days. Use **Download CSV** on the device-hosted
 panel to export it. The first column is a Unix UTC timestamp. Brief Wi-Fi
 interruptions do not stop logging once the clock is set. Logging continues
 in night mode and pauses during deep sleep.
@@ -132,7 +144,7 @@ most recent successful network. It starts its own password-protected network
 after the first live forecast, after the first round of network attempts fails,
 or after 35 seconds. With no saved networks it starts direct access immediately.
 
-Find the **SleepAware-Samet** network name, eight-character password, and IP
+Find the **SleepAware-Samet** network name, twelve-character password, and IP
 address on the TFT **Device** page. The device generates its password on first
 use and saves it across restarts. Join that network from
 your phone or laptop and open **http://192.168.4.1/**. If the phone reports that
