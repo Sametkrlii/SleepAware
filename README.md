@@ -4,7 +4,7 @@ SleepAware, yatak odasının sıcaklığını, nemini ve ışığını ölçen b
 
 **Güncel sürüm** bu deponun varsayılan dalı olan `feature/bluetooth` üzerinde geliştiriliyor. `main` ve `stable-before-bluetooth` etiketi, Bluetooth eklenmeden önceki Wi‑Fi sürümünü gösterir.
 
-![SleepAware web panelinde örnek verilerle sekiz saatlik gece raporu](design/screens/night-report-example.png)
+![SleepAware web panelinde cihazdan alınan sıcaklık, nem ve ışık ölçümleri](design/screens/web-desktop.png)
 
 ## Hızlı başlangıç
 
@@ -16,142 +16,67 @@ SleepAware, yatak odasının sıcaklığını, nemini ve ışığını ölçen b
 
 Firmware, Arduino-ESP32 4.0.0 ile **ESP32C3 Dev Module** hedefi için derlendi. Arduino Library Manager üzerinden **Adafruit SHT31 Library**, **Adafruit GFX Library**, **Adafruit ST7735 and ST7789 Library**, bunların bağımlılıkları ve **ESP_SSLClient 3.1.4** kurulmalı. Arduino IDE sketch’i aynı adlı klasörde bekler. Klonlarken `git clone https://github.com/Sametkrlii/SleepAware.git 08_USB_Mac_Demosu` komutunu kullanabilirsin.
 
-## Odanın durumunu izle
+## Telefonda SleepAware
 
-SHT31 sıcaklık ve nemi, BH1750 ise ışığı ölçer. Web panelinde son 12 saati inceleyebilir, CSV indirebilir ve son yedi gecenin ölçümlerini karşılaştırabilirsin. Her ölçümün kendi sekmesi vardır. Gölgeli bant referans aralığını, her nokta bir gecenin ortalamasını gösterir.
+| Mobil tarayıcı | iPhone uygulaması |
+| --- | --- |
+| <img src="design/screens/web-mobile.png" alt="Mobil tarayıcıda Türkçe oda paneli" width="280"> | <img src="design/screens/iphone-dark.png" alt="iPhone uygulamasında koyu görünüm ve üç ölçüm kartı" width="280"> |
+| ESP32’den USB köprüsüyle alınan canlı veriler, telefon genişliğinde tarayıcı görünümü. | SwiftUI uygulamasının iPhone simülatöründe örnek verilerle açılan cihaz ekranı. |
 
-![Nem sekmesinde yedi gecenin karşılaştırması](design/screens/seven-nights.png)
+iPhone uygulaması canlı ölçümleri Bluetooth üzerinden alır. Ekran sayfasını veya gece modunu değiştirdiğinde seçimi karttan gelen onayla gösterir. Ölçüm geçmişi, gece raporu ve yedi gecenin karşılaştırması uygulamanın kendi ekranlarında açılır. Geçmişi eşitlemek için telefonun cihaza yerel ağdan erişebilmesi gerekir. [iPhone kurulumu ve açık görünüm](iOS/README.md) · [BLE protokolü ve donanım testleri](BLE_TEST.md)
 
-## Cihaza bağlan
+## Gece raporu ve ölçüm geçmişi
 
-- **Wi‑Fi:** Yerel ağdan veya cihazın kendi ağından web panelini aç. Cihaz internete bağlıyken saati ve hava tahminini alır.
-- **USB:** Mac üzerindeki USB servisi çalışırken paneli `http://localhost:8080/` adresinde aç.
-- **iPhone:** SwiftUI uygulamasından **SleepAware-Samet** cihazına Bluetooth ile bağlan. Canlı ölçümleri oku, TFT sayfasını seç ve gece modunu değiştir. [Xcode kurulumu](iOS/README.md) · [BLE protokolü ve test notları](BLE_TEST.md)
+SHT31 sıcaklık ve bağıl nemi, BH1750 ise ortam ışığını ölçer. Son 1, 3 veya 12 saatin grafiğinde basılı tutup sürükleyerek bir kaydın saatini ve değerini görebilirsin. Web panelinde ok tuşları da aynı işi yapar.
 
-<img src="design/screens/iphone-dark.png" alt="SleepAware iPhone uygulamasının koyu görünümü" width="300">
+![Örnek verilerle oluşturulmuş sekiz saatlik gece raporu](design/screens/night-report-example.png)
 
-## USB paneli ve teknik notlar
+Gece raporu, seçilen uyku aralığında her sensörün ortalamasını ve hedefte geçen dakikaları gösterir. Saat geçerliyken cihaz dakikada en fazla bir satır kaydeder. Dokuz UTC takvim gününe ait dosyalar, gece yarısını aşan son yedi tamamlanmış uyku aralığını karşılaştırmak için kullanılır. Her sensörün yüzdesi kendi geçerli ölçüm sayısına göre hesaplanır. Kart kapalıysa ilgili zaman aralığı boş kalır. Örnek geceler ayrı bir sayfada gösterilir.
 
-Connect the ESP32-C3 to your Mac over USB and open http://localhost:8080/.
-Opening `dashboard.html` directly redirects to the same address. The Mac USB
-service relays commands and readings between the dashboard and the device.
+Sıcaklık için uyku döneminde 15,6–19,4 °C, bağıl nem için %30–50 referansı kullanılır. Gece ışığı karşılaştırmasında komodindeki sensörün ölçtüğü değer 5 lx sınırıyla karşılaştırılır. Göz hizasındaki melanopik ışık maruziyeti farklı bir ölçümdür. Referansların kaynakları ve hesaplama yöntemi panelde **Geceleri karşılaştır** bölümündedir.
 
-The dashboard defaults to English. Use **EN / TR** to switch to Turkish or back
-to English. Each panel remembers the language in the browser. The TFT also defaults to English. Double-tap Button 2 to switch the TFT language independently of the web panels. The device remembers its TFT language after restarting. Serial diagnostics are in English.
+## Bağlantı yolları
 
-The dashboard shows live temperature, humidity and light readings, sensor status,
-the device clock and button press counts. The TFT has Clock, Measurements,
-Weather and Device pages. Adult sleep temperature is compared with 15.6–19.4 °C (60–67 °F), and indoor relative humidity with 30–50% throughout the day. The board stores the selected sleep window (initially 23:00–07:00, Istanbul time). Brown et al. recommend at-eye melanopic EDI ≥250 lx during the day, ≤10 lx during the three hours before bed and ≤1 lx during sleep. The BH1750 measures bedside photopic lux. The dashboard reports the fraction of night samples below 5 ordinary lx separately, using the dark-group boundary in the older-adult HEIJO-KYO observational study. It does not grade daytime lux against melanopic EDI.
+- **Yerel Wi‑Fi.** ESP32 adaptörle çalışırken aynı ağdaki telefondan veya bilgisayardan `http://sleepaware-samet.local/` adresini aç. Ad çözümlenmezse TFT’nin **Cihaz** sayfasındaki yerel IP adresini kullan. Wi‑Fi ağı değişirse adresi yeniden kontrol et. Yalıtılmış misafir ağları cihazların birbirine erişmesini engelleyebilir.
+- **Cihazın kendi ağı.** ESP32 önce son başarılı profilden başlayarak kayıtlı ağları dener. Kayıtlı profil yoksa doğrudan erişimi hemen açar. Diğer durumlarda ilk canlı tahminden, ilk bağlantı turunun başarısız olmasından veya 35 saniyelik beklemeden sonra kendi ağını açar. TFT’deki ağ adı ve 12 karakterlik cihaz parolasıyla bağlanıp `http://192.168.4.1/` adresini aç. Parola cihazda üretilir ve yeniden başlatmalar arasında saklanır. Açılışta ikinci düğmeyi basılı tutarak doğrudan bu modu seçebilirsin.
+- **Mac üzerinden USB.** Depo kökünden `python3 sleepaware_usb.py` çalıştırıp `http://localhost:8080/` adresini aç. Hizmet panel isteklerini seri komutlara dönüştürür. HTML dosyasını doğrudan açmak da bu adrese yönlendirir.
+- **Bluetooth.** Telefon kendi Wi‑Fi ağında kalırken BLE ile ölçümleri okuyabilir ve TFT’yi kontrol edebilir. İlk ekran komutunda iOS eşleştirme onayı isteyebilir.
 
-The comparison uses seven completed sleep windows under the selected schedule. Each recorded minute contributes one sample. Percentages use valid samples for each sensor, and the joint percentage uses minutes with all three readings. The device retains nine UTC date files to cover nights that cross midnight. Missing history is shown explicitly. The separate demo nights page displays illustrative averages only. Those values never enter device history, night reports or CSV exports. Tap a chart or use its arrow keys to inspect a timestamped reading. Sources are linked in the panel.
+Panel altı Wi‑Fi profili saklayabilir. **Bağlan ve kaydet** seçimi bağlantı başarıyla kurulunca profili kaydeder. **Yalnızca kaydet** profili daha sonra kullanmak üzere saklar. Etkin ağı unutmak bağlantıyı keser. Doğrudan ağa bir istemci bağlıyken ilk deneme turundan sonra arka planda yeniden bağlanma bekletilir. Ağ değiştirirken USB paneline erişim sürer.
 
-The Device page shows the current network and signal strength,
-whether the SHT31 and BH1750 are reporting, and whether each button has been
-detected since startup.
+## Saat, hava ve dışa aktarma
 
-Use the dashboard to choose a display page or switch between Automatic, Day and
-Night. The device synchronizes its clock over Wi-Fi.
+ESP32 saati kendi internet bağlantısıyla eşitler ve İstanbul saat dilimini kullanır. Saat geçerli olunca Open-Meteo’dan HTTPS üzerinden yaklaşık on dakikada bir tahmin ister. TFT’de önümüzdeki üç saat, panelde on iki saat gösterilir. Otuz dakikayı geçen tahmin eski olarak işaretlenir. Yeniden açılışta saklanmış bir tahmin varsa canlı veri gelene kadar önbellek bilgisi görünür. **Wi‑Fi ayarları → Detaylar**, açılıştan Wi‑Fi, saat ve ilk canlı tahmin hazır olana kadar geçen süreleri gösterir.
 
-Use **Scan networks** and **Connect and save** to test a network and save it
-after a successful connection. **Save only** adds the network without testing it.
-The device stores up to six profiles and joins the last successful network on
-startup. You can connect to a saved network without entering its password or
-forget it. Forgetting the current network disconnects the device. The USB panel
-stays available while the device changes networks.
+**CSV indir** ile kayıtları cihazdan alabilirsin. İlk sütun UTC tabanlı Unix zaman damgasıdır. USB panelindeki indirme bağlantısı kartın yerel ağ adresini kullanır. Saat eşitlendikten sonra kısa Wi‑Fi kesintilerinde ve gece görüntüsünde kayıt devam eder. Derin uykuda kayıt durur.
 
-## Standalone use with a USB power adapter
+## TFT ve fiziksel düğmeler
 
-Power the ESP32 using a USB adapter. It joins the saved Wi-Fi network, syncs
-time over the internet and fetches a forecast from Open-Meteo about every ten
-minutes. The TFT shows current conditions and the next three hours. Open the
-IP address shown by the device from a phone or computer on the same local
-network to view live readings, a 12-hour forecast and the city setting. The
-default city is Istanbul. Weather data older than 30 minutes is marked stale.
+| Düğme | Kısa basış | Diğer hareketler |
+| --- | --- | --- |
+| 1 · GPIO0 | Sonraki sayfa | 1 saniye basılı tutunca ekran kararır. Bırakınca kart derin uykuya geçer. Yeniden basınca uyanır. |
+| 2 · GPIO20 | Önceki sayfa | 400 ms içinde çift basış TFT dilini değiştirir. 2 saniye basılı tutmak gece modunu açar veya kapatır. |
 
-The device records one sample per minute while its clock is valid and retains
-the last nine UTC calendar days. Use **Download CSV** on the device-hosted
-panel to export it. The first column is a Unix UTC timestamp. Brief Wi-Fi
-interruptions do not stop logging once the clock is set. Logging continues
-in night mode and pauses during deep sleep.
+Düğmeler ilgili GPIO ile GND arasına bağlanır ve dahili yukarı çekme dirençlerini kullanır. TFT’de **Saat**, **Ölçümler**, **Hava** ve **Cihaz** sayfaları bulunur. Yeniden başlatmada ekran otomatik modda açılır. Varsayılan uyku aralığı 23.00–07.00’dir. Gece görünümünde sayfa seçimi on saniyelik önizleme açar. Arka ışığın fiziksel denetimi BLK bağlantısına bağlıdır. Derin uykuda ölçüm, Wi‑Fi ve USB iletişimi durur. Düğme sayaçları açılışta sıfırlanır ve USB’de `/api/buttons` yolundan okunabilir.
 
-## Firmware and Mac USB service
+Panelin **TR / EN** seçimi tarayıcıda, TFT dil tercihi kartta saklanır. USB ve Wi‑Fi adresleri ayrı tarayıcı tercihleri kullanır. Seri tanılama mesajları İngilizcedir.
 
-Install **ESP_SSLClient 3.1.4** from the Arduino Library Manager for the BLE firmware. Upload `08_USB_Mac_Demosu.ino` with **USB CDC On Boot** enabled and
-**Partition Scheme** set to **No OTA (2MB APP/2MB SPIFFS)**. The supplied
-`partitions.csv` reserves storage for history and preserves the Wi-Fi settings
-partition. Keep **Erase All Flash Before Sketch Upload** disabled.
+## Derleme ve bakım
 
-The Mac service starts automatically at sign-in. It runs
-`sleepaware_usb.py` and serves `dashboard.html` from
-`~/Library/Application Support/SleepAware/`. Stop the service before uploading
-firmware or opening Serial Monitor:
+Arduino IDE’de **ESP32C3 Dev Module**, **USB CDC On Boot → Enabled** ve **Partition Scheme → No OTA (2MB APP/2MB SPIFFS)** ayarlarını seç. **Erase All Flash Before Sketch Upload → Disabled** olmalı. Depodaki `partitions.csv` ölçüm geçmişi ve cihaz ayarları için ayrı bölümler tanımlar.
 
-    launchctl bootout "gui/$(id -u)/local.sleepaware.usb"
+Web panelinin kaynağı `dashboard.html`, yerel kapak görseli `design/cover-web.jpg` dosyasıdır. İkisinden biri değişince derlemeden önce `python3 embed_dashboard.py` çalıştır. Bu komut ESP32’nin sunduğu sıkıştırılmış paneli `cihaz_paneli.h` içinde üretir.
 
-Once Arduino IDE releases the port, start it again:
+Mac hizmetini önceden otomatik başlatılacak şekilde kurduysan çalışan kopya `~/Library/Application Support/SleepAware/` altında bulunur. Bu dizinde Python dosyası, HTML ve `design/cover-web.jpg` birlikte bulunmalıdır. Kartı programlamadan veya seri monitörü açmadan önce portu serbest bırak:
 
-    launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/local.sleepaware.usb.plist"
+```sh
+launchctl bootout "gui/$(id -u)/local.sleepaware.usb"
+```
 
-## Physical buttons
+Arduino IDE portu bıraktığında hizmeti yeniden başlat:
 
-Connect Button 1 between GPIO0 and GND and Button 2 between GPIO20 and GND.
-Both use the ESP32's internal pull-up resistors.
+```sh
+launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/local.sleepaware.usb.plist"
+```
 
-- Tap Button 1 for the next page. Hold for one second to blank the display,
-  then release to enter deep sleep. Press Button 1 again to wake.
-- Tap Button 2 for the previous page. Double-tap within 400 ms to switch the TFT language. Hold for two seconds to toggle night mode.
-  Select **Automatic** in the dashboard to return to the 23:00–07:00 schedule.
-
-The display starts in Automatic mode after a restart. Night mode shows the
-clock and a room-conditions icon. A short press previews a page for ten seconds.
-Physical control of the TFT backlight requires the BLK connection. During deep
-sleep, measurements, Wi-Fi and USB communication pause.
-
-Use http://localhost:8080/api/buttons to check the button counters. They reset
-when the device restarts.
-
-## Manage SleepAware from a phone or laptop
-
-With the ESP32 on a USB power adapter, connect your browser device to the
-same local network. Open **http://sleepaware-samet.local/** or enter the IPv4
-address shown on the TFT **Device** page. The ESP32 serves the full dashboard.
-No Mac service is required for that address. The USB dashboard remains
-available at **http://localhost:8080/** while connected to the Mac.
-The two dashboard addresses store language preferences separately.
-
-The dashboard can switch TFT pages, set display mode or language, sync the
-clock from the browser, manage saved networks, change the weather city, read
-measurements and button counters, and download history as CSV. If you switch
-Wi-Fi networks, reconnect your phone or laptop to the new network and use the
-address shown on the TFT. Use the panel on a trusted local network. Devices
-on an isolated guest network may be unable to reach the ESP32.
-
-The Startup line reports milliseconds-to-ready as seconds for Wi-Fi, clock,
-and the first successful live forecast. The panel becomes available as soon
-as the device has a local IP address. The clock is synced independently, and
-live weather is fetched over TLS after the clock is valid. After a restart,
-an available saved forecast is marked as cached until the live request succeeds.
-
-The header uses the local concept image in `design/cover-web.jpg`. Include that file under `design/` alongside `sleepaware_usb.py` and `dashboard.html` when installing the Mac service. The firmware embeds the image inside the compressed page.
-
-After editing the cover or `dashboard.html`, run `python3 embed_dashboard.py` before
-compiling the sketch. This generates the compressed page served by the ESP32.
-
-### Direct access from a phone or laptop
-
-At normal startup, SleepAware tries saved Wi-Fi networks, starting with the
-most recent successful network. It starts its own password-protected network
-after the first live forecast, after the first round of network attempts fails,
-or after 35 seconds. With no saved networks it starts direct access immediately.
-
-Find the **SleepAware-Samet** network name, twelve-character password, and IP
-address on the TFT **Device** page. The device generates its password on first
-use and saves it across restarts. Join that network from
-your phone or laptop and open **http://192.168.4.1/**. If the phone reports that
-this Wi-Fi has no internet, stay connected to it to use the device dashboard.
-The ESP32 uses its own upstream connection for the clock and weather.
-
-After the first round of attempts, background reconnection pauses while a
-browser device is on the direct network. You can still start a network change
-from the dashboard. Hold Button 2 while powering up to start direct access
-immediately, without automatically trying an upstream network.
+Geri dönüş etiketi, uygulama bölümünü yükleme komutu ve geçmiş sürümlerin fiziksel test sonuçları [BLE test notunda](BLE_TEST.md) yer alır.

@@ -1,6 +1,10 @@
 # SleepAware iPhone uygulaması
 
-SwiftUI ve Core Bluetooth kullanan proje iOS 17 ve üzerini hedefler. Sürüm 1.2, web paneli düzenini, TFT sayfa düğmelerini ve Otomatik/Gündüz/Gece seçimlerini kullanır. ESP32 saati ve Otomatik seçimi için 1.2 firmware gerekir. Cihaz durumu altındaki **Tam web panelini aç** düğmesi, aynı Wi-Fi ağındayken ESP32’nin mevcut panelini uygulama içinde gösterir. İlk açılışta iOS yerel ağ izni isteyebilir. Hizmet kimlikleri, ölçüm biçimi ve Gece Modu komutu [BLE test notundaki](../BLE_TEST.md) sözleşmeyi kullanır.
+SwiftUI ve Core Bluetooth ile geliştirilen uygulama iOS 17 ve üzerini destekler. Oda ölçümleri, gece modu ve TFT sayfa seçimi BLE üzerinden çalışır. Ölçüm geçmişi, gece raporu, yedi gece karşılaştırması, hava durumu, uyku programı, ağ ayarları ve sensör ayrıntıları uygulamanın içinde açılır. Geçmiş ve ağ üzerinden sunulan ayarlar için cihazın yerel adresine erişim gerekir.
+
+<img src="../design/screens/iphone-light.png" alt="SleepAware iPhone uygulamasının açık görünümünde örnek oda ölçümleri" width="300">
+
+*Güncel uygulamanın iPhone simülatöründe örnek verilerle alınan ekran görüntüsü.*
 
 ## Mac’te derleme
 
@@ -22,4 +26,4 @@ Bu komutu depo kökünden çalıştır. iPhone’a yükleme için aşağıdaki X
 - [Xcode ile fiziksel aygıtta çalıştırma](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)
 - [iPhone’da Geliştirici Modu](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)
 
-Sürüm 1.3, ilk başarılı bağlantıdan sonra cihaz kimliğini saklar ve yeniden arar. Elle bağlantıyı kesmek o oturumda otomatik aramayı durdurur. Son kayıt zaman damgasıyla gösterilir. Gece özeti, uyku programı ve ölçüme dokununca açılan grafikler cihazın yerel web panelini kullanır.
+İlk başarılı bağlantıdan sonra uygulama cihaz kimliğini saklar ve yeniden arar. Elle bağlantıyı kesmek o oturumdaki otomatik aramayı durdurur. Son kaydın zamanı ekranda gösterilir.
