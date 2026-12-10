@@ -275,6 +275,9 @@
     .meter-wrap{display:inline-flex;align-items:stretch;gap:.16rem}.meter-ends{display:flex;flex-direction:column;justify-content:space-between;font: .62rem/1 system-ui;color:var(--muted)}
     .forecast-track{box-sizing:border-box;border:0;background:var(--paper);box-shadow:inset 0 1px 4px #0004}.forecast-track::after{border-radius:1px}
   main [hidden]{display:none!important}main #week:not([hidden]){display:grid}.home-nav section{margin:1rem 0}.home-nav .jumps{grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}.home-nav small{display:block;color:var(--muted);font-size:.75rem}.night-col{text-decoration:none}#home-link{display:inline-block;margin:.9rem 0}
+    .demo-table {width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+    .demo-table :is(th,td) {padding:.5rem .2rem;border-bottom:1px solid var(--line);text-align:end}
+    .demo-table tr>:first-child {text-align:start}
   </style>
 </head>
 <body>
@@ -320,9 +323,18 @@
     <section id="night" class="panel night-summary"><h2><span data-i18n>Night report</span> <small id="night-coverage-label"></small></h2><strong id="night-highlight"></strong><p id="night-result" class="note"></p><div id="night-means"></div>
       <div class="choices"><a href="#week" data-i18n>Compare nights</a><button type="button" id="night-inspect" data-i18n>Explore this night</button></div>
     </section>
-    <section class="panel" id="week"><a href="#night" data-i18n>Night report</a><h2 data-i18n>Compare nights</h2><div class="metric-switch" id="week-metric"><button type="button" data-tone="1" aria-controls="week-list" aria-pressed="true"><span aria-hidden="true">🌡️</span><span data-i18n>Temperature</span></button><button type="button" data-tone="2" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">💧</span><span data-i18n>Humidity</span></button><button type="button" data-tone="3" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">☀️</span><span data-i18n>Light</span></button><button type="button" hidden data-tone="0" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">◈</span><span id="all-metrics"></span></button></div><div class="choices"><button type="button" id="add-nights" disabled data-i18n>Add missing nights</button><select id="week-mode" data-i18n-label aria-label="Comparison"><option value="mean" data-i18n>Nightly averages</option><option value="range" data-i18n>Time in range</option></select><span class="hint"><button type="button" data-i18n-label aria-label="More information" aria-describedby="week-note"><span aria-hidden="true">i</span></button><span id="week-note" role="tooltip"></span></span></div><div id="week-list"></div>
+    <section class="panel" id="week"><a href="#night" data-i18n>Night report</a><h2 data-i18n>Compare nights</h2><div class="metric-switch" id="week-metric"><button type="button" data-tone="1" aria-controls="week-list" aria-pressed="true"><span aria-hidden="true">🌡️</span><span data-i18n>Temperature</span></button><button type="button" data-tone="2" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">💧</span><span data-i18n>Humidity</span></button><button type="button" data-tone="3" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">☀️</span><span data-i18n>Light</span></button><button type="button" hidden data-tone="0" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">◈</span><span id="all-metrics"></span></button></div><div class="choices"><a href="#night-demo" data-i18n>View demo nights</a><select id="week-mode" data-i18n-label aria-label="Comparison"><option value="mean" data-i18n>Nightly averages</option><option value="range" data-i18n>Time in range</option></select><span class="hint"><button type="button" data-i18n-label aria-label="More information" aria-describedby="week-note"><span aria-hidden="true">i</span></button><span id="week-note" role="tooltip"></span></span></div><div id="week-list"></div>
       <details><summary data-i18n>References and calculation</summary><p id="ref-note"></p>
       <a href="https://health.clevelandclinic.org/what-is-the-ideal-sleeping-temperature-for-my-bedroom">Cleveland Clinic</a> · <a href="https://www.epa.gov/mold/mold-course-chapter-2">EPA</a> · <a href="https://doi.org/10.1371/journal.pbio.3001571">Brown et al.</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/28992236/">HEIJO-KYO</a></details>
+    </section>
+    <section class="panel" id="night-demo">
+      <a href="#week" data-i18n>Compare nights</a>
+      <h2 data-i18n>Demo nights</h2>
+      <p data-i18n>Example nightly averages for a week.</p>
+      <table class="demo-table">
+        <thead><tr><th scope="col" data-i18n>Night</th><th scope="col" data-i18n>Temperature</th><th scope="col" data-i18n>Humidity</th><th scope="col" data-i18n>Light</th></tr></thead>
+        <tbody id="demo-averages"></tbody>
+      </table>
     </section>
     <nav class="home-nav"><section><h2 data-i18n>Room and surroundings</h2><div class="jumps"><a href="#history"><span class="tile-icon" aria-hidden="true">◷</span><span><span data-i18n>Measurement history</span><small data-card="history" data-copy="updated"></small></span><span class="tile-arrow">↗</span></a><a href="#hava-baslik"><span class="tile-icon" aria-hidden="true">☁</span><span><span data-i18n>Outdoor weather</span><small data-card="hava-baslik" data-copy="hava-sicaklik"></small></span><span class="tile-arrow">↗</span></a></div></section><section><h2 data-i18n>Night and sleep</h2><div class="jumps"><a href="#night"><span class="tile-icon" aria-hidden="true">☾</span><span><span data-i18n>Night report</span><small data-card="night" data-copy=""></small></span><span class="tile-arrow">↗</span></a><a href="#schedule"><span class="tile-icon" aria-hidden="true">◴</span><span><span data-i18n>Sleep schedule</span><small data-card="schedule" data-copy=""></small></span><span class="tile-arrow">↗</span></a></div></section><section><h2 data-i18n>Device and connections</h2><div class="jumps"><a href="#ekran-baslik"><span class="tile-icon" aria-hidden="true">▣</span><span><span data-i18n>TFT display</span><small data-card="ekran-baslik" data-copy="ekran-durum"></small></span><span class="tile-arrow">↗</span></a><a href="#wifi-baslik"><span class="tile-icon" aria-hidden="true">⌁</span><span><span data-i18n>Connections</span><small data-card="wifi-baslik" data-copy="wifi-baglanti"></small></span><span class="tile-arrow">↗</span></a><a href="#sensor-baslik"><span class="tile-icon" aria-hidden="true">◉</span><span><span data-i18n>Device status</span><small data-card="sensor-baslik" data-copy="sht31"></small></span><span class="tile-arrow">↗</span></a></div></section></nav><a id="home-link" href="#home" data-i18n>← Room overview</a>
     <div class="panels">
@@ -460,7 +472,7 @@
     if (language === 'tr') document.title = 'SleepAware · Cihaz paneli';
     const translations = {
       "More information":"Bilgi","Comparison":"Karşılaştırma","← Room overview":"← Odanın durumu","Nightly averages":"Gece ortalamaları","Time in range":"Aralıkta geçen süre","Chance of precipitation":"Yağış ihtimali","The line follows hourly temperatures. Hover over or tap a blue bar for rain probability.":"Çizgi saatlik sıcaklığı gösterir. Yağış ihtimali için mavi çubuğun üzerine gel veya dokun.",
-      "Room and surroundings":"Oda ve \u00e7evre","Night and sleep":"Gece ve uyku","Device and connections":"Cihaz ve ba\u011flant\u0131","Night report":"Gece raporu","Connections":"Ba\u011flant\u0131lar","Device status":"Cihaz durumu","Add missing nights":"Geceleri ekle","Compare nights":"Geceleri karşılaştır","References and calculation":"Kaynaklar ve hesaplama",
+      "Room and surroundings":"Oda ve \u00e7evre","Night and sleep":"Gece ve uyku","Device and connections":"Cihaz ve ba\u011flant\u0131","Night report":"Gece raporu","Connections":"Ba\u011flant\u0131lar","Device status":"Cihaz durumu","View demo nights":"Örnek geceleri gör","Demo nights":"Örnek geceler","Example nightly averages for a week.":"Bir haftalık örnek gece ortalamaları.","Compare nights":"Geceleri karşılaştır","References and calculation":"Kaynaklar ve hesaplama",
       "Last night":"Dünden bu sabaha", "Explore this night":"Geceyi incele","Last 1 hour":"Son 1 saat","Last 3 hours":"Son 3 saat","Last 12 hours":"Son 12 saat",
       "Sleep schedule":"Uyku programı", "Bedtime":"Yatış", "Wake time":"Uyanış", "Save on device":"Cihaza kaydet",
       "Measurement":"Ölçüm","Automatic mode follows your sleep schedule.":"Otomatik mod uyku programını izler.",
@@ -1214,6 +1226,7 @@
       byId('night-inspect').hidden=!!reportStart;
       inspectNight=page==='night'&&!!reportStart;
       for(const btn of main.querySelectorAll('[data-hours]'))btn.setAttribute('aria-pressed',String(!inspectNight&&+btn.dataset.hours===graphHours));
+      if(page==='night-demo') renderDemoNights();
       renderHistory();
       window.scrollTo(0,0);
     }
@@ -1296,8 +1309,6 @@
           } while(more);
           entry.closed=day<last;
         }
-        if(!initializedNights)addMissingNights();
-        byId("add-nights").disabled=false;
         if(!chartHeld())renderHistory();
       }catch{
         byId('night-result').textContent=byId('graph-info').textContent=trEn('Kayıtlar okunamadı.','Could not read history.');
@@ -1305,45 +1316,24 @@
         lastHistoryLoad=Date.now()-50000;
       }finally{loadingHistory=false;}
     }
-    const nightsKey='sleepaware.localNights.v1';
-    let savedNights=[], initializedNights=false;
-    try{
-      const stored=JSON.parse(localStorage.getItem(nightsKey));
-      if(Array.isArray(stored)){
-        savedNights=stored.filter(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(Number.isSafeInteger)&&pair[1]>pair[0]&&pair[1]-pair[0]<=86400);
-        initializedNights=true;
+    function renderDemoNights(){
+      const body=byId('demo-averages');
+      body.replaceChildren();
+      const examples=[[18.6,44,1.2],[19.8,48,2.1],[19.1,51,3.4],[18.2,46,1.6],
+                      [17.9,42,0.8],[20.1,53,6.2],[18.7,45,1.4]];
+      for(const [index,values] of examples.entries()){
+        const row=body.insertRow();
+        const name=document.createElement('th');
+        name.scope='row';name.textContent=String(index+1);row.append(name);
+        values.forEach((value,i)=>row.insertCell().textContent=sayi.format(value)+' '+['°C','%','lx'][i]);
       }
-    }catch{}
-    function addMissingNights(){
-      const rows=records();
-      const [start,end]=lastNight(roomClock,bedMinute,wakeMinute);
-      savedNights=savedNights.filter(pair=>pair[1]>start-7*86400);
-      for(let day=0;day<7;day++){
-        const a=start-day*86400,b=end-day*86400;
-        if(!rows.some(r=>r[0]>=a&&r[0]<b))savedNights.push([a,b]);
-      }
-      initializedNights=true;
-      try{localStorage.setItem(nightsKey,JSON.stringify(savedNights));}catch{}
     }
-    byId('add-nights').onclick=()=>{if(historyAvailable){addMissingNights();renderHistory();}};
     function records(){
       const rows=[];
       for(const entry of recordDays.values()){
         for(const line of entry.csv.trimEnd().split('\n')){
           const values=line.split(',').map(v=>v.trim()!==''&&Number.isFinite(Number(v))?Number(v):null);
           if(values.length>=4&&values[0]>0) rows.push(values);
-        }
-      }
-      for(const [start,end] of savedNights){
-        if(rows.some(row=>row[0]>=start&&row[0]<end))continue;
-        const day=Math.floor(start/86400);
-        const duration=(end-start)/60;
-        for(let m=0;m<duration;m++){
-          const phase=m/duration, drift=Math.sin(m/38+day);
-          const temp=19.3+1.5*Math.sin(day*2)-1.3*Math.sin(Math.PI*phase)+0.16*drift;
-          const humidity=46+7*Math.cos(day)+3*Math.sin(Math.PI*phase)-0.6*drift;
-          const light=0.9+0.4*drift+Math.max(0,1-Math.abs(phase-0.62)/0.015)*24+9*Math.pow(phase,12);
-          rows.push([start+m*60,...[temp,humidity,light].map(v=>Math.round(v*10)/10),-5]);
         }
       }
       return rows.sort((a,b)=>a[0]-b[0]);
@@ -1489,7 +1479,7 @@
           highlight=trEn(name+' '+minutes+' dakika '+direction+'.',name+' was '+direction+' for '+minutes+' minutes.');
         }
       }
-      byId('night-coverage-label').textContent=!hasReadings?trEn('Kayıt yok','No readings'):partial?trEn('Kısmi kayıt','Partial recording'):'';
+      byId('night-coverage-label').textContent=!hasReadings?trEn('Kayıt yok','No readings'):partial?trEn('Kısmi kayıt','Partial recording')+' · '+n.length+trEn(' dk',' min'):'';
       byId('night-highlight').textContent=highlight||(hasReadings?trEn('Kaydedilen tüm ölçümler hedefteydi.','All recorded readings were in range.'):'');
       main.querySelector('[data-card=night]').textContent=n.length+trEn(' dk kayıt',' min recorded');
       main.querySelector('[data-card=schedule]').textContent=clockText(bedMinute)+'–'+clockText(wakeMinute);
