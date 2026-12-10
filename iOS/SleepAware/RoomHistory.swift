@@ -184,7 +184,7 @@ struct HistoryScreen: View {
                 }
                 SyncStatus()
             }.padding()
-        }.background(canvas).navigationTitle("Ölçüm geçmişi")
+        }.background(canvas).navigationTitle(night == nil ? "Ölçüm geçmişi" : "Geceyi incele")
         .task { await archive.sync() }
         .onChange(of: metric) { picked = nil }.onChange(of: hours) { picked = nil }
     }
@@ -197,6 +197,11 @@ struct HistoryScreen: View {
         }
         let selected = points.first { $0.epoch == picked }
         return VStack(alignment: .leading) {
+            if night != nil {
+                Label(metric.label+" ("+metric.unit+")", systemImage: metric.icon).font(.headline)
+                Text(stamp(range.upperBound, day: true)+" · "+stamp(range.lowerBound)+"–"+stamp(range.upperBound))
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
             if points.isEmpty { Text("Bu aralıkta kayıt yok.").foregroundStyle(.secondary) }
             Chart {
                 ForEach(points) { p in
@@ -320,8 +325,14 @@ struct NightScreen: View {
                             } else { Text("Ölçüm yok") }
                         }.frame(maxWidth: .infinity, alignment: .leading).padding().cardSurface()
                     }
-                    NavigationLink("Geceyi incele") { HistoryScreen(metric: metric, night: night.interval) }
-                    if interval == nil { NavigationLink("Geceleri karşılaştır") { WeekScreen() } }
+                    NavigationLink { HistoryScreen(metric: metric, night: night.interval) } label: {
+                        Label("Geceyi incele", systemImage: "waveform.path.ecg").frame(maxWidth: .infinity, minHeight: 36)
+                    }.buttonStyle(.borderedProminent)
+                    if interval == nil {
+                        NavigationLink { WeekScreen() } label: {
+                            Label("Geceleri karşılaştır", systemImage: "chart.xyaxis.line").frame(maxWidth: .infinity, minHeight: 36)
+                        }.buttonStyle(.bordered)
+                    }
                 }
                 SyncStatus()
             }.padding()
@@ -349,7 +360,11 @@ private struct WeekScreen: View {
                         return NightSummary((latest.lowerBound-offset)..<(latest.upperBound-offset),data)
                     }
                     let unit = timeMode ? "%" : metric.unit
-                    Text(metric.label+" · "+unit).font(.headline)
+                    let means = nights.compactMap { $0.metrics.first { $0.metric == metric }?.mean }
+                    let lower = timeMode ? 0.0 : min(0, floor(means.min() ?? 0))
+                    let upper = timeMode ? 100.0 : max(1, ceil(means.max() ?? 1))
+                    let mode = timeMode ? "Hedefte geçen süre" : "Gece ortalaması"
+                    Text("\(metric.label) · \(mode) (\(unit))").font(.headline)
                     Chart {
                         ForEach(Array(nights.enumerated()), id: \.offset) { index, night in
                             if let item = night.metrics.first(where: { $0.metric == metric }),
@@ -358,7 +373,7 @@ private struct WeekScreen: View {
                                     .foregroundStyle(metric.color).cornerRadius(4)
                             }
                         }
-                    }.chartXScale(domain: -0.5...6.5)
+                    }.chartYScale(domain: lower...upper).chartXScale(domain: -0.5...6.5)
                     .chartXAxis { AxisMarks(values: Array(0..<7)) { tick in
                         if let index = tick.as(Int.self) { AxisValueLabel { Text(nights[index].date).font(.caption2) } }
                     }}.chartYAxis { AxisMarks(position: .leading) }.frame(height: 180)
@@ -383,7 +398,7 @@ private struct WeekScreen: View {
                                 Spacer()
                                 Text(value.map { decimal(($0*10).rounded()/10)+" "+unit } ?? "—")
                                 Image(systemName:"chevron.right").font(.caption)
-                            }.padding(.vertical,5)
+                            }.frame(minHeight: 44).padding(.horizontal,12).cardSurface()
                         }
                     }
                 }

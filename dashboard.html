@@ -278,6 +278,17 @@
     .demo-table {width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
     .demo-table :is(th,td) {padding:.5rem .2rem;border-bottom:1px solid var(--line);text-align:end}
     .demo-table tr>:first-child {text-align:start}
+    .night-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1rem}
+    .night-link,#night-inspect{display:inline-flex;align-items:center;justify-content:center;gap:.65rem;width:fit-content;min-height:44px;padding:.55rem .9rem;border:1px solid var(--line);border-radius:.7rem;background:var(--paper);color:var(--ink);font:600 .9rem system-ui;text-decoration:none;box-sizing:border-box}
+    .night-link:hover,#night-inspect:hover{border-color:var(--green);background:var(--selected)}
+    #night-inspect{background:var(--selected);border-color:var(--green)}
+    .night-actions>*::after,.night-col .night-date::after{content:" ›"}
+    #night-highlight:not(:empty){display:block;font-size:clamp(1.08rem,2vw,1.4rem);margin-top:.75rem}
+    .night-col .night-date{display:inline-block;padding:.32rem .5rem;border:1px solid var(--line);border-radius:.5rem;background:var(--selected);color:var(--ink)}
+    .night-bars{grid-template-columns:max-content repeat(7,minmax(4.1rem,1fr))}
+    .week-axis{position:sticky;left:0;z-index:1;height:4.2rem;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;padding:.12rem .35rem;background:var(--paper);font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums}
+    .night-col strong{font-variant-numeric:tabular-nums}
+    #night-plot-caption{margin:.75rem 0;color:var(--ink);font-weight:600}
   </style>
 </head>
 <body>
@@ -321,9 +332,9 @@
     </dl>
 
     <section id="night" class="panel night-summary"><h2><span data-i18n>Night report</span> <small id="night-coverage-label"></small></h2><strong id="night-highlight"></strong><p id="night-result" class="note"></p><div id="night-means"></div>
-      <div class="choices"><a href="#week" data-i18n>Compare nights</a><button type="button" id="night-inspect" data-i18n>Explore this night</button></div>
+      <div class="night-actions"><a class="night-link" href="#week" data-i18n>Compare nights</a><button type="button" id="night-inspect" data-i18n>Explore this night</button></div>
     </section>
-    <section class="panel" id="week"><a href="#night" data-i18n>Night report</a><h2 data-i18n>Compare nights</h2><div class="metric-switch" id="week-metric"><button type="button" data-tone="1" aria-controls="week-list" aria-pressed="true"><span aria-hidden="true">🌡️</span><span data-i18n>Temperature</span></button><button type="button" data-tone="2" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">💧</span><span data-i18n>Humidity</span></button><button type="button" data-tone="3" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">☀️</span><span data-i18n>Light</span></button><button type="button" hidden data-tone="0" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">◈</span><span id="all-metrics"></span></button></div><div class="choices"><a href="#night-demo" data-i18n>View demo nights</a><select id="week-mode" data-i18n-label aria-label="Comparison"><option value="mean" data-i18n>Nightly averages</option><option value="range" data-i18n>Time in range</option></select><span class="hint"><button type="button" data-i18n-label aria-label="More information" aria-describedby="week-note"><span aria-hidden="true">i</span></button><span id="week-note" role="tooltip"></span></span></div><div id="week-list"></div>
+    <section class="panel" id="week"><a class="night-link" href="#night" data-i18n>Night report</a><h2 data-i18n>Compare nights</h2><div class="metric-switch" id="week-metric"><button type="button" data-tone="1" aria-controls="week-list" aria-pressed="true"><span aria-hidden="true">🌡️</span><span data-i18n>Temperature</span></button><button type="button" data-tone="2" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">💧</span><span data-i18n>Humidity</span></button><button type="button" data-tone="3" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">☀️</span><span data-i18n>Light</span></button><button type="button" hidden data-tone="0" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">◈</span><span id="all-metrics"></span></button></div><div class="choices"><a class="night-link" href="#night-demo" data-i18n>View demo nights</a><select id="week-mode" data-i18n-label aria-label="Comparison"><option value="mean" data-i18n>Nightly averages</option><option value="range" data-i18n>Time in range</option></select><span class="hint"><button type="button" data-i18n-label aria-label="More information" aria-describedby="week-note"><span aria-hidden="true">i</span></button><span id="week-note" role="tooltip"></span></span></div><div id="week-list"></div>
       <details><summary data-i18n>References and calculation</summary><p id="ref-note"></p>
       <a href="https://health.clevelandclinic.org/what-is-the-ideal-sleeping-temperature-for-my-bedroom">Cleveland Clinic</a> · <a href="https://www.epa.gov/mold/mold-course-chapter-2">EPA</a> · <a href="https://doi.org/10.1371/journal.pbio.3001571">Brown et al.</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/28992236/">HEIJO-KYO</a></details>
     </section>
@@ -441,7 +452,7 @@
           <small><span data-i18n>Changing Wi-Fi can change the dashboard address. Find the new IP on the TFT Device page.</span></small>
         </section>
         <section class="panel" aria-labelledby="history"><h2 id="history" data-i18n>Measurement history</h2>
-          <div id="graph"><div class="metric-switch" role="group" data-i18n-label aria-label="Measurement">
+          <a class="night-link" id="night-back" href="#night" hidden data-i18n>Night report</a><p id="night-plot-caption" hidden></p><div id="graph"><div class="metric-switch" role="group" data-i18n-label aria-label="Measurement">
               <button type="button" data-tone="1" data-graph-choice="sicaklik" aria-controls="history-chart" aria-pressed="false"><span aria-hidden="true">🌡️</span><span data-i18n>Temperature</span></button>
               <button type="button" data-tone="2" data-graph-choice="nem" aria-controls="history-chart" aria-pressed="false"><span aria-hidden="true">💧</span><span data-i18n>Humidity</span></button>
               <button type="button" data-tone="3" data-graph-choice="lux" aria-controls="history-chart" aria-pressed="true"><span aria-hidden="true">☀️</span><span data-i18n>Light</span></button>
@@ -1216,15 +1227,20 @@
       const hash=location.hash.slice(1);
       const [section,date,nightMetric]=hash.split('/');
       const metric=['sicaklik','nem','lux'].find(m=>hash==='graph-'+m);
-      const page=metric?'history':section==='buton-baslik'?'sensor-baslik':section;
+      const drilldown=section==='inspect' && /^\d{10}$/.test(date||'');
+      const page=metric||drilldown?'history':section==='buton-baslik'?'sensor-baslik':section;
       const detail=pages.has(page);
-      reportStart=page==='night'&&/^\d{10}$/.test(date||'')?Number(date):null;
+      reportStart=(page==='night'||drilldown)&&/^\d{10}$/.test(date||'')?Number(date):null;
       for(const el of main.children)el.hidden=detail && !['HEADER','SCRIPT'].includes(el.tagName);
-      for(const [key,panel] of pages)panel.hidden=key!==page&&!(page==='sensor-baslik'&&key==='buton-baslik')&&!(page==='night'&&reportStart&&key==='history');
+      for(const [key,panel] of pages)panel.hidden=key!==page&&!(page==='sensor-baslik'&&key==='buton-baslik');
       byId('home-link').hidden=!detail;
       if(metric || ['sicaklik','nem','lux'].includes(nightMetric)){selection=metric||nightMetric;syncGraphButtons(selection);}
-      byId('night-inspect').hidden=!!reportStart;
-      inspectNight=page==='night'&&!!reportStart;
+      inspectNight=drilldown;
+      byId('history').textContent=t(drilldown?'Explore this night':'Measurement history');
+      byId('night-back').hidden=!drilldown;
+      byId('night-back').href='#night/'+reportStart+'/'+selection;
+      byId('night-plot-caption').hidden=!drilldown;
+      main.querySelector('[data-hours]').parentElement.hidden=drilldown;
       for(const btn of main.querySelectorAll('[data-hours]'))btn.setAttribute('aria-pressed',String(!inspectNight&&+btn.dataset.hours===graphHours));
       if(page==='night-demo') renderDemoNights();
       renderHistory();
@@ -1386,6 +1402,15 @@
           (percent?trEn(' · Kayıtlı dakikaların yüzdesi',' · Percentage of recorded minutes'):trEn(' · Gölgeli alan hedef aralığıdır',' · Shading marks the target range'));
         const values=data.filter(d=>d.n).map(d=>d.value);
         const min=percent?0:Math.min(low,...values),max=percent?100:Math.max(high,...values);
+        const axis=document.createElement('div');
+        axis.className='week-axis';
+        for(const tick of [max,(min+max)/2,min]){
+          const mark=document.createElement('span');
+          mark.textContent=sayi.format(tick);
+          axis.append(mark);
+        }
+        bars.append(axis);
+        head.textContent+=' ('+unit+')';
         const y=v=>60-52*(v-min)/(max-min);
         function shape(svg,tag,attrs){
           const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
@@ -1412,7 +1437,7 @@
             shape(rail,'circle',{cx:50,cy:y(value),r:3.5,fill:outside?'var(--warning)':'var(--accent)'});
             if(!percent){state.textContent=outside?(value<low?trEn('Düşük','Low'):trEn('Yüksek','High')):trEn('Uygun','In range');state.className=outside?'notice':'';}
           }else state.textContent=trEn('Veri yok','No data');
-          label.textContent=n?(percent?coverageFormat.format(value/100):sayi.format(value)+' '+unit):'—';day.textContent=date;coverage.textContent=n?n+trEn(' dk · ',' min · ')+coverageFormat.format(n/scheduledMinutes)+' · '+(n<scheduledMinutes?trEn('Kısmi kayıt','Partial record'):trEn('Tam kayıt','Complete record')):trEn('Kayıt yok','No data');
+          label.textContent=n?(percent?coverageFormat.format(value/100):sayi.format(value)+' '+unit):'—';day.className='night-date';day.textContent=date;coverage.textContent=n?n+trEn(' dk · ',' min · ')+coverageFormat.format(n/scheduledMinutes)+' · '+(n<scheduledMinutes?trEn('Kısmi kayıt','Partial record'):trEn('Tam kayıt','Complete record')):trEn('Kayıt yok','No data');
           const entry=document.createElement('li'),dateLabel=document.createElement('strong');
           dateLabel.textContent=date;entry.append(dateLabel,coverage);days.append(entry);
           col.title=coverage.textContent;col.append(rail,label,state,day);bars.append(col);
@@ -1485,12 +1510,16 @@
       main.querySelector('[data-card=schedule]').textContent=clockText(bedMinute)+'–'+clockText(wakeMinute);
       const [start,end]=inspectNight?night:[roomClock-graphHours*3600,roomClock];
       const index={sicaklik:1,nem:2,lux:3}[selection],unit=['','°C','%','lx'][index];
-      const samples=rows.filter(r=>r[0]>=start&&r[0]<=end);
+      const samples=rows.filter(r=>r[0]>=start&&(inspectNight?r[0]<end:r[0]<=end));
       const valid=samples.filter(r=>Number.isFinite(r[index]));
       const title=[null,t('Temperature'),t('Humidity'),t('Light')][index];
+      if(inspectNight){
+        byId('night-plot-caption').textContent=title+' ('+unit+') · '+nightLabel;
+        byId('night-back').href='#night/'+reportStart+'/'+selection;
+      }
       const info=title+' ('+unit+') · '+(inspectNight?nightLabel:t('Last '+graphHours+(graphHours===1?' hour':' hours')));
       byId('graph-info').textContent=info+' · '+(valid.length?trEn('Basılı tutup sağa sola sürükle veya ok tuşlarını kullan. Kesikli çizgi karşılaştırma sınırıdır.','Press and hold, then drag left or right, or use the arrow keys. Dashed lines mark reference limits.'):trEn('Bu aralıkta ölçüm yok.','No readings in this interval.'));
-      const svg=resetHistoryChart();svg.setAttribute('aria-label',info);
+      const svg=resetHistoryChart();svg.dataset.tone=String(index);svg.setAttribute('aria-label',info);
       if(!valid.length){byId('picked').textContent=trEn('Bu aralıkta ölçüm yok.','No readings in this interval.');return;}
       const limits=index===1?[15.6,19.4]:index===2?[30,50]:[];
       const ys=valid.map(r=>r[index]).concat(limits);
@@ -1524,12 +1553,12 @@
           else path+='L'+x+' '+y;
           previous=r[0];lastValue=v;
         }
-        element('path',{d:path,fill:'none',stroke:target?'var(--warning)':'var(--green)','stroke-width':target?1.5:2,'stroke-linecap':'round','stroke-dasharray':target?'5 3':'none'});
+        element('path',{d:path,fill:'none',stroke:target?'var(--warning)':'var(--accent)','stroke-width':target?1.5:2,'stroke-linecap':'round','stroke-dasharray':target?'5 3':'none'});
       }
       if(index===3)series(r=>recordedLightTarget(r)===-5?5:null,true);
       for(const limit of limits)series(r=>index===1 && recordedLightTarget(r)!==-5?null:limit,true);
       series(r=>r[index],false);
-      for(const row of valid)element('circle',{class:'sample',cx:X(row[0]),cy:Y(row[index]),r:1.1,fill:'var(--green)'});
+      for(const row of valid)element('circle',{class:'sample',cx:X(row[0]),cy:Y(row[index]),r:1.1,fill:'var(--accent)'});
       let position=-1;
       function pick(i) {
         if(position===i)return;
@@ -1603,7 +1632,7 @@
     }
     for(const button of document.querySelectorAll('[data-graph-choice]'))
       button.onclick=()=>showGraph(button.dataset.graphChoice,inspectNight);
-    byId('night-inspect').onclick=()=>{if(roomClock)location.hash='night/'+(reportStart||lastNight(roomClock,bedMinute,wakeMinute)[0]);};
+    byId('night-inspect').onclick=()=>{if(roomClock)location.hash='inspect/'+(reportStart||lastNight(roomClock,bedMinute,wakeMinute)[0])+'/'+selection;};
     for(const button of document.querySelectorAll('[data-hours]'))button.onclick=()=>{
       graphHours=Number(button.dataset.hours);
       if(reportStart)location.hash='graph-'+selection;
