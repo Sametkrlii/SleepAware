@@ -80,3 +80,7 @@ launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/local.sleepaware.
 ```
 
 Geri dönüş etiketi, uygulama bölümünü yükleme komutu ve geçmiş sürümlerin fiziksel test sonuçları [BLE test notunda](BLE_TEST.md) yer alır.
+
+## Lisans
+
+SleepAware'in özgün kaynak kodu [PolyForm Noncommercial 1.0.0](LICENSE) koşullarıyla paylaşılır. Ticari kullanım için ayrıca izin gerekir. Üçüncü taraf bileşenler kendi lisanslarına tabidir.
