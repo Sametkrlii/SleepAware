@@ -2,7 +2,7 @@
 
 SleepAware, yatak odasının sıcaklığını, nemini ve ışığını ölçen bir ESP32‑C3 prototipidir. Cihaz ölçümleri kendi ekranında gösterir ve dakikalık geçmişi saklar. Yerel web paneli ve SwiftUI iPhone uygulaması üzerinden son yedi geceyi karşılaştırabilir, TFT sayfasını ve gece modunu değiştirebilirsin.
 
-**Güncel sürüm** bu deponun varsayılan dalı olan `feature/bluetooth` üzerinde geliştiriliyor. `main` ve `stable-before-bluetooth` etiketi, Bluetooth eklenmeden önceki Wi‑Fi sürümünü gösterir.
+**Güncel sürüm** bu deponun varsayılan dalı olan `main` üzerinde geliştiriliyor. `legacy/wifi` dalı ve `stable-before-bluetooth` etiketi, Bluetooth eklenmeden önceki Wi‑Fi sürümünü gösterir.
 
 ![SleepAware web panelinde cihazdan alınan sıcaklık, nem ve ışık ölçümleri](design/screens/web-desktop.png)
 
@@ -14,7 +14,7 @@ SleepAware, yatak odasının sıcaklığını, nemini ve ışığını ölçen b
 | ESP32‑C3 ve Mac | Kartı USB ile bağla. Arduino IDE’de bu klasördeki sketch’i, aşağıdaki kart ayarları ve bölüm tablosuyla derle. Seri monitörü kapatıp depo kökünde `python3 sleepaware_usb.py` çalıştır. Paneli `http://localhost:8080/` adresinde aç. |
 | iPhone ve Mac | Xcode’da `iOS/SleepAware.xcodeproj` dosyasını aç. İmzalama takımını ve iPhone’u seçip **Run** düğmesine bas. Canlı ölçümler ve ekran kontrolü BLE üzerinden, geçmiş eşitlemesi yerel Wi‑Fi üzerinden çalışır. |
 
-Firmware, Arduino-ESP32 4.0.0 ile **ESP32C3 Dev Module** hedefi için derlendi. Arduino Library Manager üzerinden **Adafruit SHT31 Library**, **Adafruit GFX Library**, **Adafruit ST7735 and ST7789 Library**, bunların bağımlılıkları ve **ESP_SSLClient 3.1.4** kurulmalı. Arduino IDE sketch’i aynı adlı klasörde bekler. Klonlarken `git clone https://github.com/Sametkrlii/SleepAware.git 08_USB_Mac_Demosu` komutunu kullanabilirsin.
+Firmware, Arduino-ESP32 4.0.0 ile **ESP32C3 Dev Module** hedefi için derlendi. Arduino Library Manager üzerinden **Adafruit SHT31 Library**, **Adafruit GFX Library**, **Adafruit ST7735 and ST7789 Library**, bunların bağımlılıkları ve **ESP_SSLClient 3.1.4** kurulmalı. Arduino IDE sketch’i aynı adlı klasörde bekler. Klonlarken `git clone https://github.com/Sametkrlii/SleepAware.git` komutunu kullanıp `SleepAware/SleepAware.ino` dosyasını açabilirsin.
 
 ## Telefonda SleepAware
 
