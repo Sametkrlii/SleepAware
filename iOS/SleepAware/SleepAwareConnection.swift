@@ -134,9 +134,11 @@ final class SleepAwareConnection: NSObject, ObservableObject {
     private var deviceStatusCharacteristic: CBCharacteristic?
     private var pageCommandCharacteristic: CBCharacteristic?
     private var pendingWriteUUID: CBUUID?
+    private var pendingValue: UInt8?
+    private var checkingMode = false
     private var pendingStatusUUID: CBUUID?
     private var subscriptions = Set<CBUUID>()
-    private var requestID: UInt8 = 0
+    private var requestID: UInt8 = .random(in: 0...254)
     private var commandTimeout: DispatchWorkItem?
     private var connectionTimeout: DispatchWorkItem?
 
@@ -234,6 +236,7 @@ final class SleepAwareConnection: NSObject, ObservableObject {
         guard let peripheral else { return }
         requestID = requestID == UInt8.max ? 1 : requestID + 1
         let currentRequest = requestID
+        pendingValue = value
         pendingRequest = currentRequest
         pendingWriteUUID = command.uuid
         pendingStatusUUID = confirmation.uuid
@@ -251,6 +254,8 @@ final class SleepAwareConnection: NSObject, ObservableObject {
     private func finishCommand(message: String? = nil) {
         commandTimeout?.cancel()
         commandTimeout = nil
+        checkingMode = false
+        pendingValue = nil
         pendingRequest = nil
         pendingWriteUUID = nil
         pendingStatusUUID = nil
@@ -273,7 +278,7 @@ final class SleepAwareConnection: NSObject, ObservableObject {
         subscriptions = []
         displayCharacteristic = nil
         commandCharacteristic = nil
-        finishCommand()
+        finishCommand(message: pendingRequest == nil ? nil : "Bağlantı kesildi. Kart komutu onaylamadı.")
     }
 
     private func scheduleConnectionTimeout(after seconds: Double, message: String) {
@@ -458,7 +463,22 @@ extension SleepAwareConnection: CBPeripheralDelegate {
     }
 
     private func confirmCommand(_ uuid: CBUUID, request: UInt8) {
-        if pendingStatusUUID == uuid, pendingRequest == request { finishCommand() }
+        guard let expected = pendingValue else { return }
+        if checkingMode {
+            guard uuid == deviceStatusUUID else { return }
+        } else {
+            guard pendingStatusUUID == uuid, pendingRequest == request else { return }
+            // Automatic mode is carried by the device status characteristic.
+            // Read it after the matching display acknowledgement, even if the
+            // effective night state was unchanged.
+            if uuid == displayUUID, let status = deviceStatusCharacteristic {
+                checkingMode = true
+                peripheral?.readValue(for: status)
+                return
+            }
+        }
+        let actual = pendingStatusUUID == displayUUID ? displayMode?.rawValue : deviceStatus?.page.rawValue
+        finishCommand(message: actual == expected ? nil : "Kart farklı bir durum bildirdi. Komut onaylanmadı.")
     }
 
     func peripheral(_ device: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {

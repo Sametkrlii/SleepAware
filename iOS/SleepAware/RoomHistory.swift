@@ -1,10 +1,24 @@
 import SwiftUI
 import Charts
+import Network
 
 struct RoomSample: Codable, Identifiable {
     let epoch: Int
     let temperature, humidity, light: Double?
     var id: Int { epoch }
+
+    static func merge(_ csv: String, day: Int, into records: inout [Int: RoomSample]) throws {
+        for line in csv.split(separator: "\n") {
+            let fields = line.split(separator: ",", omittingEmptySubsequences: false)
+            guard fields.count >= 4, let epoch = Int(fields[0]), epoch / 86400 == day else { throw URLError(.cannotParseResponse) }
+            func number(_ index: Int) -> Double? {
+                guard let v = Double(fields[index]), v.isFinite else { return nil }
+                return v
+            }
+            records[epoch / 60] = RoomSample(epoch: epoch, temperature: number(1), humidity: number(2), light: number(3))
+        }
+    }
+
     func value(_ metric: Measurement) -> Double? {
         switch metric { case .temperature: temperature; case .humidity: humidity; case .light: light }
     }
@@ -31,9 +45,35 @@ final class RoomArchive: ObservableObject {
     @Published private(set) var snapshot: RoomSnapshot?
     @Published private(set) var busy = false
     @Published private(set) var message = ""
+    var syncLabel: String {
+        let last = snapshot.map { "Son eşitleme · " + $0.synced.formatted() } ?? "Henüz eşitlenmedi"
+        if busy { return "Wi-Fi üzerinden eşitleniyor · " + last }
+        if snapshot != nil && (address == nil || wifiAvailable == false || !message.isEmpty) { return "Kayıtlı kopya · " + last }
+        return last
+    }
+    private let wifi = NWPathMonitor(requiredInterfaceType: .wifi)
+    private var wifiAvailable: Bool?
+    init() {
+        wifi.pathUpdateHandler = { [weak self] path in
+            Task { @MainActor in
+                guard let self else { return }
+                let reachable = path.status == .satisfied
+                let previous = self.wifiAvailable
+                self.wifiAvailable = reachable
+                if previous != reachable && (previous != nil || !reachable) {
+                    self.generation = UUID()
+                    self.busy = false
+                    if !reachable { self.message = "Wi-Fi bağlantısı yok." }
+                }
+            }
+        }
+        wifi.start(queue: .main)
+    }
+    deinit { wifi.cancel() }
     private var peer: UUID?
     private var address: String?
-    private var generation = UUID()
+    @Published private var generation = UUID()
+    var syncSource: UUID { generation }
     private func file(_ peer: UUID) throws -> URL {
         try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                     appropriateFor: nil, create: true).appendingPathComponent("history-\(peer).json")
@@ -60,7 +100,7 @@ final class RoomArchive: ObservableObject {
     }
     func sync() async {
         guard !busy else { return }
-        guard let peer, let address else {
+        guard let peer, let address, wifiAvailable != false else {
             message = "Kayıtları almak için cihaza bağlan ve aynı Wi-Fi ağını kullan."
             return
         }
@@ -73,7 +113,10 @@ final class RoomArchive: ObservableObject {
                   (0..<1440).contains(clock.wake), clock.bed != clock.wake else { throw URLError(.badServerResponse) }
             struct Page: Decodable { let csv: String; let next: Int; let more: Bool }
             let first = min(clock.lastNight.lowerBound - 6 * 86400, clock.epoch - 43200) / 86400
-            var records = Dictionary(uniqueKeysWithValues: (snapshot?.rows ?? []).filter { $0.epoch / 86400 >= first }.map { ($0.epoch / 60, $0) })
+            var records = [Int: RoomSample]()
+            for row in snapshot?.rows ?? [] where (first...(clock.epoch / 86400)).contains(row.epoch / 86400) {
+                records[row.epoch / 60] = row
+            }
             for day in first...(clock.epoch / 86400) {
                 var csv = "", offset = 0
                 while true {
@@ -84,15 +127,7 @@ final class RoomArchive: ObservableObject {
                     offset = page.next
                     if !page.more { break }
                 }
-                for line in csv.split(separator: "\n") {
-                    let fields = line.split(separator: ",", omittingEmptySubsequences: false)
-                    guard fields.count >= 4, let epoch = Int(fields[0]), epoch / 86400 == day else { throw URLError(.cannotParseResponse) }
-                    func number(_ index: Int) -> Double? {
-                        guard let v = Double(fields[index]), v.isFinite else { return nil }
-                        return v
-                    }
-                    records[epoch / 60] = RoomSample(epoch: epoch, temperature: number(1), humidity: number(2), light: number(3))
-                }
+                try RoomSample.merge(csv, day: day, into: &records)
             }
             guard token == generation else { return }
             try Task.checkCancellation()
@@ -149,7 +184,7 @@ private struct SyncStatus: View {
     @EnvironmentObject var archive: RoomArchive
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let date = archive.snapshot?.synced { Text("Son eşitleme · " + date.formatted()).font(.caption) }
+            Text(archive.syncLabel).font(.caption)
             if !archive.message.isEmpty { Text(archive.message).font(.subheadline) }
             if archive.busy { ProgressView("Eşitleniyor") }
             else { Button(archive.message.isEmpty ? "Eşitle" : "Tekrar dene") { Task { await archive.sync() } } }
@@ -185,7 +220,7 @@ struct HistoryScreen: View {
                 SyncStatus()
             }.padding()
         }.background(canvas).navigationTitle(night == nil ? "Ölçüm geçmişi" : "Geceyi incele")
-        .task { await archive.sync() }
+        .task(id: archive.syncSource) { await archive.sync() }
         .onChange(of: metric) { picked = nil }.onChange(of: hours) { picked = nil }
     }
     private func plot(_ rows: [RoomSample], _ range: Range<Int>) -> some View {
@@ -337,7 +372,7 @@ struct NightScreen: View {
                 SyncStatus()
             }.padding()
         }.background(canvas).navigationTitle("Gece raporu")
-        .task { if interval == nil { await archive.sync() } }
+        .task(id: archive.syncSource) { if interval == nil { await archive.sync() } }
     }
 }
 

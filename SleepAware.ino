@@ -14,6 +14,9 @@
 #include <sys/time.h>
 #include <time.h>
 #include "bagimsiz.h"
+#include "ownership.h"
+Ownership ownership;
+bool claimDrawn = false;
 #include "cihaz_paneli.h"
 #include "sleepaware_ble.h"
 
@@ -148,6 +151,15 @@ void butonlariOku() {
   const uint32_t simdi = millis();
   const TusOlayi ileri = ekranButonu.guncelle(simdi);
   const TusOlayi geri = geceButonu.guncelle(simdi);
+  if (ownership.waiting()) {
+    backPending = false;
+    if (ownership.expired() || ileri != TusOlayi::Yok || geri != TusOlayi::Yok) {
+      ownership.finish(claimDrawn && ileri == TusOlayi::Kisa && geri == TusOlayi::Yok);
+      claimDrawn = false;
+      ekranYenile = true;
+    }
+    return;
+  }
   if (ileri == TusOlayi::Uzun) {
     uykuBekliyor = true;
     ekran.fillScreen(ST77XX_BLACK);
@@ -915,11 +927,19 @@ String panelDurumuJson() {
   return json;
 }
 
+void ekranGuncelle(bool yeniOlcum);
+void panelOnayi(String komut) {
+  ekranGuncelle(false);
+  komut.toLowerCase();
+  jsonYanitVer(200, "{\"mesaj\":\"Applied.\",\"applied\":\"" + komut + "\"," + panelDurumuJson().substring(1));
+}
+
 void panelKomutunuIsle(const String &komut) {
+  if (uykuBekliyor || ownership.waiting()) { wifiFormYaniti(409, "Display unavailable."); return; }
   for (int sira = 0; sira < SayfaSayisi; ++sira) {
     if (komut != sayfaKomutlari[sira]) continue;
     sayfayiSec(static_cast<Sayfa>(sira));
-    wifiFormYaniti(200, "Applied.");
+    panelOnayi(komut);
     return;
   }
   if (komut == "NEXT" || komut == "PREV") {
@@ -959,7 +979,7 @@ void panelKomutunuIsle(const String &komut) {
     wifiFormYaniti(400, "Unknown display command.");
     return;
   }
-  wifiFormYaniti(200, "Applied.");
+  panelOnayi(komut);
 }
 
 void havaSehriSec(const String &metin) {
@@ -1073,13 +1093,38 @@ void usbKomut(const String &satir) {
   String kimlik = satir.substring(4, 12);
   String istek = satir.substring(13);
   usbIstek = true;
-  if (istek == "SCAN") wifiTaramasiniBaslat();
+  if (istek == "CHALLENGE") {
+    String result = ownership.challenge();
+    if (result.isEmpty()) wifiFormYaniti(503, "Ownership unavailable.");
+    else jsonYanitVer(200, result);
+  } else if (istek.startsWith("CLAIM ")) {
+    if (uykuBekliyor || ekranButonu.basili || geceButonu.basili ||
+        digitalRead(ILERI_PIN) == LOW || digitalRead(geceButonu.pin) == LOW ||
+        !ownership.request(istek.substring(6))) wifiFormYaniti(409, "Pairing unavailable.");
+    else wifiFormYaniti(202, "Confirm on TFT.");
+  } else if (istek.startsWith("OWNER ")) {
+    const String action = istek.substring(71);
+    if (istek.length() <= 71 || istek[70] != ' ' || !ownership.verify(action, istek.substring(6,70))) {
+      wifiFormYaniti(403, "Access denied.");
+    } else if (action == "READ") {
+      char t[16], h[16], l[16];
+      jsonDegeriYaz(t, sizeof(t), sonSicaklik);
+      jsonDegeriYaz(h, sizeof(h), sonNem);
+      jsonDegeriYaz(l, sizeof(l), sonLux);
+      jsonYanitVer(200, String("{\"temperature\":") + t + ",\"humidity\":" + h + ",\"lux\":" + l +
+                   ",\"page\":\"" + sayfaAdlari[sayfa] + "\",\"night\":" + (geceModu() ? "true}" : "false}"));
+    } else if (action == "NIGHT" || action == "DAY" || action == "AUTO" ||
+               action == "CLOCK" || action == "SENSORS" || action == "WEATHER" || action == "DEVICE") {
+      panelKomutunuIsle(action);
+    } else wifiFormYaniti(400, "Invalid action.");
+  } else if (istek == "SCAN") wifiTaramasiniBaslat();
   else if (istek == "NETWORKS") tarananWifiAglariniGonder();
   else if (istek == "SAVED") kayitliAglariGonder();
   else if (istek.startsWith("SAVE ") || istek.startsWith("JOIN ") || istek.startsWith("FORGET ")) {
     kayitKomutunuIsle(istek);
   }
   else if (istek.startsWith("SCHEDULE ")) programKaydet(istek.substring(9));
+  else if (istek == "DAYS") jsonYanitVer(olcumBellekHazir ? 200 : 503, olcumBellekHazir ? kayitGunleriJson() : "{}");
   else if (istek.startsWith("HISTORY ")) gecmisIstegi(istek.substring(8));
   else if (istek == "STATUS") olcumleriGonder();
   else if (istek == "BUTTONS") jsonYanitVer(200, panelDurumuJson());
@@ -1586,6 +1631,18 @@ void geceEkraniniCiz(bool tamCiz, time_t epoch, const struct tm &simdi) {
 
 void ekranGuncelle(bool yeniOlcum) {
   if (uykuBekliyor) return;
+  if (ownership.waiting()) {
+    if (!claimDrawn) {
+      ekran.fillScreen(ARKA_PLAN);
+      yazi(6, 8, 1, VURGU, tftText("Pair account?", "Hesap eslensin mi?"));
+      yazi(6, 32, 2, ST77XX_WHITE, ownership.fingerprint().c_str());
+      yazi(6, 63, 1, ST77XX_WHITE, tftText("Match code on Mac", "Mac kodunu kontrol et"));
+      yazi(6, 84, 1, VURGU, tftText("1 Confirm   2 Cancel", "1 Onayla   2 Iptal"));
+      yazi(6, 106, 1, IKINCIL_YAZI, tftText("Expires in 60 seconds", "60 saniye gecerli"));
+      claimDrawn = true;
+    }
+    return;
+  }
   time_t epoch = time(nullptr);
   struct tm simdi = {};
   otomatikGece = epoch >= GECERLI_SAAT_BASLANGICI && localtime_r(&epoch, &simdi) &&
@@ -1703,6 +1760,7 @@ void setup() {
   WiFi.setHostname(CIHAZ_ADI);
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
+  ownership.begin();
   ayarlarHazir = ayarlar.begin("sleepaware", false);
   wifiProfilleriniYukle();
   if (ayarlarHazir) {
@@ -1764,6 +1822,7 @@ void loop() {
   BleEkranKomutu bleKomutu{};
   if (!uykuBekliyor) {
     bleKomutu = bleEkranKomutunuAl();
+    if (ownership.waiting()) bleKomutu = {};
     if (bleKomutu.istek && bleKomutu.islem == BleEkranIslemi::GeceModu) {
       constexpr EkranModu modlar[] = {EkranModu::Gunduz, EkranModu::Gece, EkranModu::Otomatik};
       ekranModunuSec(modlar[bleKomutu.deger]);

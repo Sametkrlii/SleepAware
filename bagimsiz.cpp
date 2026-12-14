@@ -307,18 +307,8 @@ String gecmisParcasi(long gun, long konum) {
          ",\"more\":" + (dosya && dosya.available() ? "true}" : "false}");
 }
 
-void gecmisiIndir(WebServer &sunucu) {
-  if (!gecmisHazir) {
-    sunucu.send(503, "text/plain; charset=utf-8", "Measurement storage is unavailable.");
-    return;
-  }
-  sunucu.sendHeader("Content-Disposition", "attachment; filename=sleepaware-olcumler.csv");
-  sunucu.sendHeader("Cache-Control", "no-store");
-  sunucu.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  sunucu.send(200, "text/csv; charset=utf-8", "");
-  sunucu.sendContent("unix_time_utc,temperature_c,humidity_percent,light_lux\n");
+static void kayitGunleri(long (&gunler)[SAKLAMA_GUNU]) {
   // The filenames carry UTC day indexes. Sort the retained files for CSV export.
-  long gunler[SAKLAMA_GUNU] = {};
   File kok = LittleFS.open("/");
   for (File dosya = kok.openNextFile(); dosya; dosya = kok.openNextFile()) {
     long gun;
@@ -331,6 +321,32 @@ void gecmisiIndir(WebServer &sunucu) {
       }
     }
   }
+}
+
+String kayitGunleriJson() {
+  long gunler[SAKLAMA_GUNU] = {};
+  kayitGunleri(gunler);
+  String out = "[";
+  for (int i = SAKLAMA_GUNU - 1; i >= 0; --i) {
+    if (!gunler[i]) continue;
+    if (out.length() > 1) out += ',';
+    out += gunler[i];
+  }
+  return out + "]";
+}
+
+void gecmisiIndir(WebServer &sunucu) {
+  if (!gecmisHazir) {
+    sunucu.send(503, "text/plain; charset=utf-8", "Measurement storage is unavailable.");
+    return;
+  }
+  sunucu.sendHeader("Content-Disposition", "attachment; filename=sleepaware-olcumler.csv");
+  sunucu.sendHeader("Cache-Control", "no-store");
+  sunucu.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  sunucu.send(200, "text/csv; charset=utf-8", "");
+  sunucu.sendContent("unix_time_utc,temperature_c,humidity_percent,light_lux\n");
+  long gunler[SAKLAMA_GUNU] = {};
+  kayitGunleri(gunler);
   for (int i = SAKLAMA_GUNU - 1; i >= 0 && sunucu.client().connected(); --i) {
     if (gunler[i] <= 0) continue;
     char yol[32], tampon[1024];

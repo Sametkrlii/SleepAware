@@ -5,6 +5,7 @@ import fcntl
 import glob
 import json
 import os
+import re
 import secrets
 import select
 import sys
@@ -162,6 +163,60 @@ def network_command(action, fields):
     return action + ' ' + ssid + ('|' + password if action in ('CONNECT', 'SAVE') else '')
 
 
+def export_csv(device):
+    """Assemble a complete export before sending any bytes to the browser."""
+    status, days = device.request('DAYS')
+    if status == 404:  # Older firmware exposes HISTORY but no file index.
+        status, data = device.request('STATUS')
+        if status != 200 or not data.get('kayitBellek') or not data.get('epoch'):
+            raise ValueError
+        today = data['epoch'] // 86400
+        days = list(range(today - 8, today + 1))
+    if (status != 200 or not isinstance(days, list) or len(days) > 9 or
+            any(type(d) is not int or not 0 < d <= 100000 for d in days)):
+        raise ValueError
+    rows = {}
+    for day in sorted(set(days)):
+        offset, parts = 0, []
+        while True:
+            status, page = device.request(f'HISTORY {day} {offset}')
+            if status != 200 or not isinstance(page, dict):
+                raise ValueError
+            part = page.get('csv')
+            if (not isinstance(part, str) or not part.isascii() or
+                    page.get('next') != offset + len(part) or
+                    type(page.get('more')) is not bool or
+                    (page['more'] and not part) or offset + len(part) > 200000):
+                raise ValueError
+            parts.append(part)
+            offset += len(part)
+            if not page['more']:
+                break
+        for line in ''.join(parts).splitlines():
+            fields = line.split(',')
+            if (len(fields) not in (4, 5) or not fields[0].isdigit() or
+                    int(fields[0]) // 86400 != day or
+                    any(v and not re.fullmatch(r'-?[0-9]+(?:[.][0-9]+)?', v) for v in fields[1:4])):
+                raise ValueError
+            rows[int(fields[0]) // 60] = ','.join(fields[:4])
+    header = 'unix_time_utc,temperature_c,humidity_percent,light_lux'
+    return ('\n'.join([header] + [rows[k] for k in sorted(rows)]) + '\n').encode()
+
+
+def owner_command(fields):
+    action = fields['action'][0]
+    if action == 'challenge':
+        return 'CHALLENGE'
+    proof = fields['proof'][0]
+    if not re.fullmatch('[0-9a-f]{64}', proof):
+        raise ValueError
+    if action == 'claim':
+        return 'CLAIM ' + proof
+    if action not in ('READ', 'NIGHT', 'DAY', 'AUTO', 'CLOCK', 'SENSORS', 'WEATHER', 'DEVICE'):
+        raise ValueError
+    return f'OWNER {proof} {action}'
+
+
 def main():
     device = UsbDevice()
 
@@ -170,6 +225,8 @@ def main():
             body = value if isinstance(value, bytes) else json.dumps(value, ensure_ascii=False).encode()
             self.send_response(status)
             self.send_header('Content-Type', media)
+            if media.startswith('text/csv'):
+                self.send_header('Content-Disposition', 'attachment; filename="SleepAware.csv"')
             self.send_header('Cache-Control', 'no-store')
             self.send_header('Content-Length', str(len(body)))
             self.end_headers()
@@ -189,6 +246,12 @@ def main():
                 return
             if urlsplit(self.path).path == '/':
                 self.reply(200, PAGE, 'text/html; charset=utf-8')
+            elif self.path == '/gecmis.csv':
+                try:
+                    body = export_csv(device)
+                except (ValueError, TypeError, KeyError):
+                    return self.reply(503, {'mesaj': 'USB history export failed.'})
+                self.reply(200, body, 'text/csv; charset=utf-8')
             elif self.path == '/cover.jpg':
                 self.reply(200, Path(__file__).with_name('design').joinpath('cover-web.jpg').read_bytes(), 'image/jpeg')
             elif urlsplit(self.path).path == '/api/history':
@@ -225,14 +288,16 @@ def main():
                 '/api/wifi/baglan': 'JOIN',
                 '/api/wifi/unut': 'FORGET',
             }
-            if self.path in network_actions or self.path in ('/api/weather', '/api/schedule'):
+            if self.path in network_actions or self.path in ('/api/weather', '/api/schedule', '/api/owner'):
                 try:
                     size = int(self.headers.get('Content-Length', '0'))
                     if not 0 < size <= 1024:
                         raise ValueError
                     fields = parse_qs(self.rfile.read(size).decode('utf-8'),
                                       keep_blank_values=True, errors='strict')
-                    if self.path == '/api/schedule':
+                    if self.path == '/api/owner':
+                        command = owner_command(fields)
+                    elif self.path == '/api/schedule':
                         command = 'SCHEDULE {} {}'.format(int(fields['bed'][0]), int(fields['wake'][0]))
                     elif self.path == '/api/weather':
                         city = int(fields['city'][0])
@@ -242,6 +307,8 @@ def main():
                     else:
                         command = network_command(network_actions[self.path], fields)
                 except (KeyError, ValueError, UnicodeError):
+                    if self.path == '/api/owner':
+                        return self.reply(400, {'mesaj': 'Invalid account request.'})
                     self.reply(400, {'mesaj': 'Invalid city.' if self.path == '/api/weather'
                                      else 'Invalid network name or password.'})
                     return

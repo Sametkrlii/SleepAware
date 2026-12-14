@@ -1,6 +1,8 @@
 # SleepAware iPhone uygulaması
 
-SwiftUI ve Core Bluetooth ile geliştirilen uygulama iOS 17 ve üzerini destekler. Oda ölçümleri, gece modu ve TFT sayfa seçimi BLE üzerinden çalışır. Ölçüm geçmişi, gece raporu, yedi gece karşılaştırması, hava durumu, uyku programı, ağ ayarları ve sensör ayrıntıları uygulamanın içinde açılır. Geçmiş ve ağ üzerinden sunulan ayarlar için cihazın yerel adresine erişim gerekir.
+SwiftUI ve Core Bluetooth ile geliştirilen uygulama iOS 17 ve üzerini destekler. Oda ölçümleri, gece modu ve TFT sayfa seçimi BLE üzerinden çalışır. Ölçüm geçmişi, gece raporu, yedi gece karşılaştırması, hava durumu, uyku programı, ağ ayarları ve sensör ayrıntıları uygulamanın içinde açılır. Yeni kayıtları eşitlemek ve ağ ayarlarını değiştirmek için kartın yerel adresine erişim gerekir. Ana ekranda son geçmiş eşitlemesinin zamanı canlı Bluetooth verisinden ayrı görünür. Wi-Fi bağlantısı kesildiğinde son başarılı eşitleme korunur. Daha önce eşitlediysen Bluetooth kapalıyken de kayıtlı geçmişi ve gece raporunu açabilirsin. Wi-Fi geri geldiğinde açık geçmiş veya son gece ekranı tekrar eşitlenir. Gerekirse “Tekrar dene” düğmesini kullan.
+
+TFT sayfası ve modu karttan okunur. Ekran komutunun istek numarası ve uygulanan değer eşleşmelidir. Kart 25 saniye içinde onay vermezse uygulama uyarı gösterip durumu yeniden okur.
 
 <img src="../design/screens/iphone-light.png" alt="SleepAware iPhone uygulamasının açık görünümünde örnek oda ölçümleri" width="300">
 

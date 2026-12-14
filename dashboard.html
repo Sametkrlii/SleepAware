@@ -756,13 +756,20 @@
       }
     }
 
+    let panelRevision = 0;
+    function matchesDisplay(panel, action) {
+      if (!panel || panel.ekranKaranlik || !['clock','sensors','weather','device'].includes(panel.sayfa)
+          || !['night','day','auto'].includes(panel.mod)) return false;
+      return [panel.sayfa, panel.mod, 'lang-' + panel.tftLanguage].includes(action);
+    }
     for (const buton of ekranButonlari) {
       buton.addEventListener('click', async () => {
         ekranIstekGonderiliyor = true;
         ekranKontrolleriniGuncelle();
         ekranMesaj.textContent = t("Applying…");
         try {
-          const yanit = await fetch('/api/display/' + buton.dataset.action, {
+          const action = buton.dataset.action;
+          const yanit = await fetch('/api/display/' + action, {
             method: 'POST',
             headers: { 'X-SleepAware': '1' },
             body: buton.dataset.action === 'time'
@@ -771,11 +778,16 @@
             signal: AbortSignal.timeout(3000)
           });
           const sonuc = await yanit.json();
-          if (!yanit.ok) throw new Error(message(sonuc.mesaj));
-          ekranMesaj.textContent = buton.dataset.action === 'time' ?
-            t("Clock synchronized.") : t("Display setting applied.");
-        } catch (hata) {
-          ekranMesaj.textContent = hata.message || t("Could not complete the display command.");
+          if (!yanit.ok) throw Error();
+          const panel = sonuc.mod ? sonuc : await kartVerisi('/api/buttons');
+          panelRevision++;
+          paneliGoster(panel);
+          const relative = ['prev','next'].includes(action);
+          if (relative ? !(sonuc.applied === action && matchesDisplay(panel,panel.sayfa))
+                       : !matchesDisplay(panel,action)) throw Error();
+          ekranMesaj.textContent = t("Display setting applied.");
+        } catch {
+          ekranMesaj.textContent = trEn('Kart komutu onaylamadı. Güncel durumu kontrol et.','Command unconfirmed. Check the current display state.');
         } finally {
           ekranIstekGonderiliyor = false;
           ekranKontrolleriniGuncelle();
@@ -1137,6 +1149,7 @@
     async function guncelle() {
       if (guncelleniyor) return;
       guncelleniyor = true;
+      const revision = panelRevision;
       try {
         const veri = await kartVerisi('/api/olcumler').catch(() => null);
         updateRoomHistory(veri);
@@ -1159,12 +1172,12 @@
           [etkinAg, veri.wifiIp].filter(Boolean).join(' · ') :
           veri ? t("The device is offline.") : t("Waiting for the device…");
         const gecmis = document.getElementById('gecmis-linki');
-        gecmis.hidden = !(veri?.kayitBellek && (!usbPanel || (veri.wifiBagli && veri.wifiIp)));
+        gecmis.hidden = !veri?.kayitBellek;
         if (veri) document.getElementById('updated').textContent = t("Updated") + ' · ' + new Date().toLocaleTimeString(locale);
         const historyStatus = document.getElementById('history-status');
         historyStatus.hidden = !gecmis.hidden;
-        historyStatus.textContent = !veri ? t("Waiting for the device…") : veri.kayitBellek && usbPanel ? t("Connect the device to Wi-Fi to download history.") : t("History unavailable");
-        if (!gecmis.hidden) gecmis.href = usbPanel ? 'http://' + veri.wifiIp + '/gecmis.csv' : '/gecmis.csv';
+        historyStatus.textContent = !veri ? t("Waiting for the device…") : t("History unavailable");
+        if (!gecmis.hidden) gecmis.href = '/gecmis.csv';
         kayitlariGoster();
         for (const [alan, yorumlar] of Object.entries(olcumYorumlari)) {
           document.getElementById(alan).textContent = Number.isFinite(veri?.[alan]) ? sayi.format(veri[alan]) : '—';
@@ -1202,7 +1215,7 @@
             wifiDurum.textContent = mesaj ? (veri.wifiDeneme ? mesaj : t("Last network action · ") + mesaj) : '';
           }
         }
-        paneliGoster(veri?.mod ? veri : null);
+        if (revision === panelRevision) paneliGoster(veri?.mod ? veri : null);
         if (veri && !panelHazir && !ekranIstekGonderiliyor) {
           ekranMesaj.textContent = t("Update the device firmware to use display controls.");
         }
@@ -1345,14 +1358,14 @@
       }
     }
     function records(){
-      const rows=[];
+      const rows=new Map();
       for(const entry of recordDays.values()){
         for(const line of entry.csv.trimEnd().split('\n')){
           const values=line.split(',').map(v=>v.trim()!==''&&Number.isFinite(Number(v))?Number(v):null);
-          if(values.length>=4&&values[0]>0) rows.push(values);
+          if(values.length>=4&&Number.isInteger(values[0])&&values[0]>0) rows.set(Math.floor(values[0]/60),values);
         }
       }
-      return rows.sort((a,b)=>a[0]-b[0]);
+      return [...rows.values()].sort((a,b)=>a[0]-b[0]);
     }
     function recordedLightTarget(row){
       if(row.length>=5)return row[4];
@@ -1504,8 +1517,8 @@
           highlight=trEn(name+' '+minutes+' dakika '+direction+'.',name+' was '+direction+' for '+minutes+' minutes.');
         }
       }
-      byId('night-coverage-label').textContent=!hasReadings?trEn('Kayıt yok','No readings'):partial?trEn('Kısmi kayıt','Partial recording')+' · '+n.length+trEn(' dk',' min'):'';
-      byId('night-highlight').textContent=highlight||(hasReadings?trEn('Kaydedilen tüm ölçümler hedefteydi.','All recorded readings were in range.'):'');
+      byId('night-coverage-label').textContent=!hasReadings?trEn('Kayıt yok','No readings'):partial?trEn('Kısmi kayıt','Partial recording')+' · '+n.length+trEn(' dk',' min'):trEn('Tam kayıt','Complete recording');
+      byId('night-highlight').textContent=highlight||(hasReadings?trEn('Kaydedilen tüm ölçümler hedefteydi.','All recorded readings were in range.'):trEn('Bu gece için kayıt yok.','No records for this night.'));
       main.querySelector('[data-card=night]').textContent=n.length+trEn(' dk kayıt',' min recorded');
       main.querySelector('[data-card=schedule]').textContent=clockText(bedMinute)+'–'+clockText(wakeMinute);
       const [start,end]=inspectNight?night:[roomClock-graphHours*3600,roomClock];

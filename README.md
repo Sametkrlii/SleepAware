@@ -48,7 +48,29 @@ Panel altı Wi‑Fi profili saklayabilir. **Bağlan ve kaydet** seçimi bağlant
 
 ESP32 saati kendi internet bağlantısıyla eşitler ve İstanbul saat dilimini kullanır. Saat geçerli olunca Open-Meteo’dan HTTPS üzerinden yaklaşık on dakikada bir tahmin ister. TFT’de önümüzdeki üç saat, panelde on iki saat gösterilir. Otuz dakikayı geçen tahmin eski olarak işaretlenir. Yeniden açılışta saklanmış bir tahmin varsa canlı veri gelene kadar önbellek bilgisi görünür. **Wi‑Fi ayarları → Detaylar**, açılıştan Wi‑Fi, saat ve ilk canlı tahmin hazır olana kadar geçen süreleri gösterir.
 
-**CSV indir** ile kayıtları cihazdan alabilirsin. İlk sütun UTC tabanlı Unix zaman damgasıdır. USB panelindeki indirme bağlantısı kartın yerel ağ adresini kullanır. Saat eşitlendikten sonra kısa Wi‑Fi kesintilerinde ve gece görüntüsünde kayıt devam eder. Derin uykuda kayıt durur.
+**CSV indir** ile kayıtları cihazdan alabilirsin. İlk sütun UTC tabanlı Unix zaman damgasıdır. Mac paneli dosyaları USB üzerinden okur. Kart Wi-Fi ağına bağlı olmasa da kayıtları indirebilirsin. Aktarım kesilirse eksik bir CSV sunulmaz. Saat eşitlendikten sonra kısa Wi‑Fi kesintilerinde ve gece görüntüsünde kayıt devam eder. Derin uykuda kayıt durur.
+
+## Cihaz sahipliği ve yerel deneme
+
+Yerel panel ve BLE denetimleri eskisi gibi çalışır. Gelecekteki uzaktan erişim için ayrı bir sahiplik kanalı vardır. Bu sürümde hesap, Mac’in Anahtar Zinciri’ndeki anahtarla tanınır. Hesap adını bilmek tek başına yetmez. Bir Mac kullanıcısının Anahtar Zinciri’ni paylaşan kişiler birbirinden yalıtılmış sayılmaz. İnternet servisi veya dışarıdan erişim yoktur. Yerel paneli internete açma.
+
+1. Kartı USB ile bağla. Güncel Python köprüsünü başlat. Mac’te hizmet kuruluysa hizmetin çalıştırdığı kopyayı da güncelle.
+2. Depo kökünde `swift tools/Account.swift ev claim` çalıştır. `ev` yerel hesap adıdır. Komut bir kart anahtarı türetir. İlk aktarım için güvendiğin Mac’i ve USB bağlantısını kullan.
+3. Mac ve TFT’deki 10 karakteri karşılaştır. Eşleşiyorsa 60 saniye içinde 1. düğmeye kısa bas. 2. düğme iptal eder. Süre dolarsa cihaz sahipsiz kalır.
+4. `swift tools/Account.swift ev read` ile sonucu doğrula. Aynı komutta `read` yerine `day`, `night`, `auto`, `clock`, `sensors`, `weather` veya `device` kullanabilirsin. Her istek kart kimliği, tek kullanımlık doğrulama değeri ve eylemle imzalanır. Kart doğrulama değerini 10 saniye sonra reddeder.
+
+**Anahtarı koru.** Bu sürümde başka Mac’e taşıma, anahtar kurtarma ve sahip değiştirme akışı yoktur. Kart başına tek sahip kaydedilir. Anahtarını kaybettiğinde yerel paneli kullanabilirsin. Geliştirme kartında kimlik bilgileri NVS’de saklanır. Fiziksel belleğe karşı koruma ve uzak hesap altyapısı bu sürümün kapsamı dışındadır.
+
+## Otomatik doğrulama
+
+Mac’te Xcode komut satırı araçları, Python 3, Node.js ve Chromium kurulu Playwright ile depo kökünden çalıştır.
+
+```sh
+python3 -B -m unittest discover -s tests
+node tests/night.cjs
+```
+
+İlk komut USB indirmesini ve sahiplik kodunu sınar. Mac testi ESP32 belleği ve zamanını taklit eder, imza kontrolünde CommonCrypto kullanır. İkinci komut aynı örnek geceleri web paneli ve uygulamanın Swift hesapları ile karşılaştırır. Ayrıca geçici bir önbellekte kesinti, tekrar eşitleme ve cihaz değişimini kontrol eder. Testler karta kayıt göndermez.
 
 ## TFT ve fiziksel düğmeler
 

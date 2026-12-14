@@ -63,6 +63,11 @@ private struct Dashboard: View {
                     metricGrid
                     sectionCards
                 } else {
+                    if archive.snapshot != nil {
+                        heading("Kayıtlı oda verileri")
+                        historyCard
+                        sectionCard("Gece raporu", "moon.stars", "Son eşitlenen gece") { showNight = true }
+                    }
                     welcome
                 }
             }
@@ -82,6 +87,7 @@ private struct Dashboard: View {
             HistoryScreen(metric: selectedMetric)
         }
         .onAppear { archive.configure(address: device.deviceStatus?.localAddress) }
+        .onChange(of: device.isConnected) { _, _ in archive.configure(address: device.deviceStatus?.localAddress) }
         .onChange(of: device.deviceStatus?.localAddress) { _, address in archive.configure(address: address) }
         .navigationDestination(isPresented: $showDisplay) {
             ScrollView { screenPanel.padding() }.navigationTitle("TFT ekran").background(canvas)
@@ -260,10 +266,18 @@ private struct Dashboard: View {
         }
     }
 
+    private var historyCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            sectionCard("Ölçüm geçmişi", "chart.xyaxis.line", "1 · 3 · 12 saat") { showHistory = true }
+            Label(archive.syncLabel, systemImage: "clock.arrow.circlepath")
+                .font(.footnote).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private var sectionCards: some View {
         VStack(alignment: .leading, spacing: 10) {
             heading("Oda ve çevre")
-            sectionCard("Ölçüm geçmişi", "chart.xyaxis.line", "1 · 3 · 12 saat") { showHistory = true }
+            historyCard
             sectionCard("Dışarıda hava", "cloud", device.deviceStatus?.liveWeather == true ? "Güncel" : "Tahmin") { localPage = .weather }
             heading("Gece ve uyku")
             sectionCard("Gece raporu", "moon.stars", "Son gece ve haftalık karşılaştırma") { showNight = true }
@@ -306,7 +320,7 @@ private struct Dashboard: View {
             .accessibilityValue(device.nightMode.map { $0 ? "Açık" : "Kapalı" } ?? "Bekleniyor")
             .tint(Color(red: 0.32, green: 0.45, blue: 0.36))
             if let message = device.commandMessage {
-                Text(message).font(.footnote).foregroundStyle(muted)
+                Text(message).font(.footnote).foregroundStyle(muted).accessibilityAddTraits(.updatesFrequently)
             }
             Divider()
             Text("Ekran sayfası").font(.subheadline.weight(.semibold)).foregroundStyle(muted)
