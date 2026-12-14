@@ -17,6 +17,11 @@ struct HavaSaati {
   int yagis = -1;
 };
 
+struct HavaIstegi {
+  int sehir;
+  uint32_t istekNo;
+};
+
 struct InternetHavasi {
   int sehir = -1;
   uint32_t istekNo = 0;

@@ -387,10 +387,10 @@ int usbYanitKodu = 0;
 String usbYanitGovdesi;
 bool usbIstek = false;
 
-void jsonYanitVer(int kod, const String &json) {
+void jsonYanitVer(int kod, String json) {
   if (usbIstek) {
     usbYanitKodu = kod;
-    usbYanitGovdesi = json;
+    usbYanitGovdesi = std::move(json);
   } else {
     webSunucusu.sendHeader("Cache-Control", "no-store");
     webSunucusu.send(kod, "application/json; charset=utf-8", json);
@@ -611,7 +611,7 @@ void olcumleriGonder() {
   }
   sonuc += ',';
   sonuc += panelDurumuJson().substring(1);
-  jsonYanitVer(200, sonuc);
+  jsonYanitVer(200, std::move(sonuc));
 }
 
 void panelKomutunuIsle(const String &komut);
@@ -1060,9 +1060,7 @@ void internetHavasiniGuncelle() {
   }
   if (wifiBagli && simdi >= GECERLI_SAAT_BASLANGICI && !havaIstegiSuruyor &&
       static_cast<int32_t>(millis() - sonrakiHavaIstegi) >= 0) {
-    InternetHavasi istek;
-    istek.sehir = seciliHavaSehri;
-    istek.istekNo = havaSurumu;
+    const HavaIstegi istek{seciliHavaSehri, havaSurumu};
     havaIstegiSuruyor = xQueueSend(havaIstekleri, &istek, 0) == pdTRUE;
   }
   static time_t sonSaat = -1;
@@ -1093,7 +1091,23 @@ void usbKomut(const String &satir) {
   String kimlik = satir.substring(4, 12);
   String istek = satir.substring(13);
   usbIstek = true;
-  if (istek == "CHALLENGE") {
+  if (istek == "MEMORY") {
+    char stats[154];
+    snprintf(stats, sizeof(stats), "{\"free\":%u,\"min\":%u,\"largest\":%u,\"stackMin\":%u}",
+             ESP.getFreeHeap(), ESP.getMinFreeHeap(), ESP.getMaxAllocHeap(),
+             static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
+    jsonYanitVer(200, stats);
+  } else if (istek == "TEST-WIFI-DROP") {
+    // Serial only. Let the regular profile scheduler restore the station.
+    if (!wifiBagli || wifiDeneme != WifiDeneme::Bosta || ownership.waiting() ||
+        WiFi.softAPgetStationNum() || !kayitliProfilSayisi()) wifiFormYaniti(409, "Busy.");
+    else {
+      wifiBaglantisiniKapat(false);
+      sonWifiBaslatma = millis();
+      wifiDenenenProfil = -1;
+      wifiFormYaniti(200, "Reconnecting.");
+    }
+  } else if (istek == "CHALLENGE") {
     String result = ownership.challenge();
     if (result.isEmpty()) wifiFormYaniti(503, "Ownership unavailable.");
     else jsonYanitVer(200, result);
@@ -1104,7 +1118,12 @@ void usbKomut(const String &satir) {
     else wifiFormYaniti(202, "Confirm on TFT.");
   } else if (istek.startsWith("OWNER ")) {
     const String action = istek.substring(71);
-    if (istek.length() <= 71 || istek[70] != ' ' || !ownership.verify(action, istek.substring(6,70))) {
+    if (action == "RELEASE" || action.startsWith("MOVE ")) {
+      if (istek[70] != ' ' || uykuBekliyor || ekranButonu.basili || geceButonu.basili ||
+          digitalRead(ILERI_PIN) == LOW || digitalRead(geceButonu.pin) == LOW ||
+          !ownership.change(action, istek.substring(6,70))) wifiFormYaniti(403, "Access denied.");
+      else wifiFormYaniti(202, "Confirm on TFT.");
+    } else if (istek.length() <= 71 || istek[70] != ' ' || !ownership.verify(action, istek.substring(6,70))) {
       wifiFormYaniti(403, "Access denied.");
     } else if (action == "READ") {
       char t[16], h[16], l[16];
@@ -1144,7 +1163,10 @@ void usbKomut(const String &satir) {
     jsonYanitVer(200, json);
   } else wifiFormYaniti(404, "Unknown USB command.");
   usbIstek = false;
-  Serial.print("USB " + kimlik + ' ' + String(usbYanitKodu) + ' ' + usbYanitGovdesi + "\n");
+  // Avoid a second page-sized formatting allocation while serving history.
+  Serial.printf("USB %s %d ", kimlik.c_str(), usbYanitKodu);
+  Serial.print(usbYanitGovdesi);
+  Serial.write('\n');
   usbYanitGovdesi = "";
 }
 
@@ -1202,7 +1224,7 @@ void seriOku() {
       seriSatir = "";
       satirTasti = false;
     } else if (!satirTasti) {
-      if (seriSatir.length() < 128) seriSatir += karakter;
+      if (seriSatir.length() < 160) seriSatir += karakter;
       else satirTasti = true;
     }
   }
@@ -1227,7 +1249,11 @@ void agVeSaatGuncelle() {
       wifiDenenenProfilSayisi = 0;
       wifiDenenenProfil = -1;
       wifiProfilTuruBitti = false;
-      sonrakiHavaIstegi = simdi;
+      // A phone normally resyncs its archive immediately after Wi-Fi returns.
+      // Keep the existing forecast deadline and avoid opening TLS during that burst.
+      if (!ilkHavaMs) sonrakiHavaIstegi = simdi;
+      else if (static_cast<int32_t>(sonrakiHavaIstegi - simdi) < 20000)
+        sonrakiHavaIstegi = simdi + 20000;
       paneliBaslat();
       webAdresiYazdir();
     } else {
@@ -1634,7 +1660,9 @@ void ekranGuncelle(bool yeniOlcum) {
   if (ownership.waiting()) {
     if (!claimDrawn) {
       ekran.fillScreen(ARKA_PLAN);
-      yazi(6, 8, 1, VURGU, tftText("Pair account?", "Hesap eslensin mi?"));
+      yazi(6, 8, 1, VURGU, ownership.removing() ? tftText("Remove owner?", "Sahip kaldirilsin mi?") :
+           ownership.replacing() ? tftText("Transfer ownership?", "Sahip degissin mi?") :
+           tftText("Pair account?", "Hesap eslensin mi?"));
       yazi(6, 32, 2, ST77XX_WHITE, ownership.fingerprint().c_str());
       yazi(6, 63, 1, ST77XX_WHITE, tftText("Match code on Mac", "Mac kodunu kontrol et"));
       yazi(6, 84, 1, VURGU, tftText("1 Confirm   2 Cancel", "1 Onayla   2 Iptal"));

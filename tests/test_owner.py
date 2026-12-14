@@ -27,6 +27,7 @@ void esp_fill_random(void *p,size_t n){static int i=0;memset(p,++i,n);}
 std::map<String,String> nvs;
 struct Preferences {
   bool begin(const char*,bool){return true;}
+  bool remove(String k){return nvs.erase(k)==1;}
   bool isKey(String k){return nvs.count(k);}
   String getString(String k){return nvs.at(k);}
   size_t putString(String k,String s){nvs[k]=s;return s.size();}
@@ -90,6 +91,29 @@ int main(){
   auto old=proof(reboot,alice,"DEVICE");
   nowMs+=10000;
   assert(!reboot.verify("DEVICE",old));
+  String move="MOVE "+bob;
+  assert(!reboot.change(move,proof(reboot,bob,move)));
+  assert(!reboot.change(move,proof(reboot,alice,"RELEASE")));
+  assert(reboot.change(move,proof(reboot,alice,move)));
+  assert(reboot.replacing());
+  reboot.finish(false);
+  assert(nvs.at("owner")==alice);
+  assert(reboot.change(move,proof(reboot,alice,move)));
+  reboot.finish(true);
+  Ownership moved;
+  moved.begin();
+  assert(!moved.verify("READ",proof(moved,alice,"READ")));
+  assert(moved.verify("READ",proof(moved,bob,"READ")));
+  assert(!moved.change("RELEASE",proof(moved,alice,"RELEASE")));
+  assert(moved.change("RELEASE",proof(moved,bob,"RELEASE")));
+  assert(moved.removing());
+  nowMs+=60000;
+  moved.finish(true);
+  assert(nvs.at("owner")==bob);
+  assert(moved.change("RELEASE",proof(moved,bob,"RELEASE")));
+  moved.finish(true);
+  assert(!nvs.count("owner") && nvs.count("id"));
+  assert(moved.request(alice));
 }
 '''
 

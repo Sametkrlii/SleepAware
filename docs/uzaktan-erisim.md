@@ -24,7 +24,7 @@ Bu hacim her iki seçeneğin belirtilen ücretsiz kotalarına sığıyor. E-post
 1. Kullanıcı iPhone’da [e-postayla tek kullanımlık kod](https://supabase.com/docs/guides/auth/auth-email-passwordless) ile oturum açar. Yerel Mac hesap adı bulut kullanıcı kimliği olarak kabul edilmez.
 2. Sunucu kullanıcıya, karta ve kısa bir süreye bağlı tek kullanımlık eşleştirme isteği üretir. Mac’teki mevcut sahip isteği yetkilendirir. Kart TFT’deki kod ve fiziksel onaydan sonra ayrı bir cihaz anahtarı oluşturur. Özel anahtar kartta kalır. İlk kayıt sırasında güvenilen Mac, cihazın açık anahtarını doğrulanmış oturuma bağlar. Mevcut yerel anahtar sunucuya gönderilmez.
 3. Sunucu, cihaz kimliği başına tek sahip uygular. Telefona yalnız kendi cihazının satırlarını okumak için [satır düzeyi erişim](https://supabase.com/docs/guides/database/postgres/row-level-security) verilir. Cihaz kaydı ve ölçüm yazımı yalnızca doğrulanmış sunucu işlemlerinden geçer. Başka hesapla okuma, yazma ve yeniden sahiplenme testleri zorunludur.
-4. Kaybolan telefon için oturum iptali, Mac değişimi için fiziksel onaylı anahtar yenileme ve cihaz devrinde eski erişimin kaldırılması tasarlanır. Bu akışlar mevcut yerel sürümde yoktur.
+4. Kaybolan telefon için oturum iptali, Mac değişimi için fiziksel onaylı anahtar yenileme ve cihaz devrinde eski erişimin kaldırılması tasarlanır. Yerel sürümde şifreli hesap yedeği ve fiziksel onaylı devir mevcuttur. Uzak oturum iptali ve bulut bağlantılı cihaz devri ayrıca tasarlanmalıdır.
 
 ## Kart kaynakları ve ikinci sürüm
 

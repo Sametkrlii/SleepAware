@@ -30,6 +30,14 @@ struct SleepAwareApp: App {
                 Dashboard(device: device)
             }
             .environmentObject(archive)
+            #if DEBUG
+            .task {
+                let args = ProcessInfo.processInfo.arguments
+                if args.contains("-check-links") || args.contains("-check-night") {
+                    await device.checkHardware(archive, links: args.contains("-check-links"))
+                }
+            }
+            #endif
             .tint(green)
         }
     }

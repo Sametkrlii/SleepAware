@@ -145,9 +145,12 @@ class HavaHttpsIstemcisi : public NetworkClient {
 };
 
 void havaGorevi(void *) {
-  InternetHavasi istek;
   for (;;) {
-    xQueueReceive(havaIstekleri, &istek, portMAX_DELAY);
+    HavaIstegi is;
+    xQueueReceive(havaIstekleri, &is, portMAX_DELAY);
+    InternetHavasi istek;
+    istek.sehir = is.sehir;
+    istek.istekNo = is.istekNo;
     HavaHttpsIstemcisi istemci;
     HTTPClient http;
     http.setConnectTimeout(5000);
@@ -207,7 +210,7 @@ void yazilabilirOlcum(char *hedef, size_t boyut, float deger) {
 } // namespace
 
 void havaGoreviniBaslat() {
-  havaIstekleri = xQueueCreate(1, sizeof(InternetHavasi));
+  havaIstekleri = xQueueCreate(1, sizeof(HavaIstegi));
   havaSonuclari = xQueueCreate(1, sizeof(InternetHavasi));
   if (havaIstekleri && havaSonuclari &&
       xTaskCreate(havaGorevi, "hava-https", 12288, nullptr, 1, nullptr) == pdPASS) return;
@@ -293,18 +296,35 @@ void gecmiseKaydet(time_t zaman, float sicaklik, float nem, float lux, int hedef
 }
 
 String gecmisParcasi(long gun, long konum) {
-  char yol[32], veri[3073];
+  char yol[32], veri[256];
   kayitYolu(gun, yol, sizeof(yol));
   File dosya = LittleFS.open(yol, "r");
   size_t n = 0;
-  if (dosya && konum < dosya.size() && dosya.seek(konum)) {
-    n = dosya.readBytes(veri, min(sizeof(veri) - 1, dosya.size() - static_cast<size_t>(konum)));
+  if (dosya && konum < dosya.size()) {
+    if (!dosya.seek(konum)) return "{}";
+    n = min(size_t(3072), dosya.size() - static_cast<size_t>(konum));
   }
-  veri[n] = 0;
-  String csv(veri);
-  csv.replace("\n", "\\n");
-  return "{\"csv\":\"" + csv + "\",\"next\":" + String(konum + n) +
-         ",\"more\":" + (dosya && dosya.available() ? "true}" : "false}");
+  // Keep the 3 KiB wire page, but escape line breaks in a small stack buffer.
+  String out;
+  if (!out.reserve(n + n / 12 + 64)) return "{}";
+  out = "{\"csv\":\"";
+  for (size_t left = n; left; ) {
+    size_t count = min(left, sizeof(veri));
+    if (dosya.readBytes(veri, count) != count) return "{}";
+    size_t start = 0;
+    for (size_t i = 0; i < count; ++i) {
+      if (veri[i] != '\n') continue;
+      out.concat(veri + start, i - start);
+      out += "\\n";
+      start = i + 1;
+    }
+    if (start < count) out.concat(veri + start, count - start);
+    left -= count;
+  }
+  out += "\",\"next\":";
+  out += static_cast<unsigned long>(konum + n);
+  out += n && dosya.available() ? ",\"more\":true}" : ",\"more\":false}";
+  return out;
 }
 
 static void kayitGunleri(long (&gunler)[SAKLAMA_GUNU]) {

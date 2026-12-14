@@ -497,3 +497,50 @@ extension SleepAwareConnection: CBPeripheralDelegate {
         finishCommand(message: "Komut gönderilemedi. Eşleştirmeyi onaylayıp tekrar dene.")
     }
 }
+
+#if DEBUG
+// Explicit hardware acceptance run. Never select a different nearby board.
+extension SleepAwareConnection {
+    @MainActor func checkHardware(_ archive: RoomArchive, links: Bool) async {
+        let destination = URL.documentsDirectory.appendingPathComponent("hardware-check.txt")
+        func mark(_ stage: String) { try? stage.write(to: destination, atomically: true, encoding: .utf8) }
+        func waitFor(_ stage: String, _ condition: () -> Bool) async -> Bool {
+            mark(stage)
+            for _ in 0..<180 {
+                if Task.isCancelled { return false }
+                if condition() { return true }
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            mark("timeout-" + stage)
+            return false
+        }
+        guard await waitFor("connecting", { self.isConnected && self.updated != nil && self.deviceStatus?.localAddress != nil }) else { return }
+        archive.configure(address: deviceStatus?.localAddress)
+        let old = archive.snapshot?.synced
+        await archive.sync()
+        guard let saved = archive.snapshot, saved.synced != old else { mark("sync-failed"); return }
+        if !links {
+            do { try saved.exportNightCheck(); mark("night-synced") }
+            catch { mark("export-failed") }
+            return
+        }
+        disconnect()
+        guard await waitFor("disconnect", { self.canSearch && !self.isConnected }) else { return }
+        guard archive.snapshot?.synced == saved.synced else { mark("cache-lost"); return }
+        pausedReconnect = false
+        startSearch(automatic: true)
+        guard await waitFor("reconnect", { self.isConnected && self.updated != nil && self.deviceStatus?.wifiConnected == true }) else { return }
+        guard await waitFor("drop-wifi-now", { self.deviceStatus?.wifiConnected == false }) else { return }
+        let before = updated
+        guard await waitFor("ble-during-outage", { self.updated != before && self.deviceStatus?.wifiConnected == false }) else { return }
+        await archive.sync()
+        guard archive.snapshot?.synced == saved.synced && !archive.message.isEmpty else { mark("cache-changed"); return }
+        guard await waitFor("wifi-return", { self.deviceStatus?.localAddress != nil }) else { return }
+        archive.configure(address: deviceStatus?.localAddress)
+        await archive.sync()
+        guard let new = archive.snapshot, new.synced > saved.synced,
+              Set(new.rows.map { $0.epoch / 60 }).count == new.rows.count else { mark("resync-failed"); return }
+        mark("passed")
+    }
+}
+#endif

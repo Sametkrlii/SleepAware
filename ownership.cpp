@@ -59,9 +59,29 @@ bool Ownership::request(const String &key) {
   return true;
 }
 
+// Authenticate the exact new credential before presenting it on the TFT.
+// A transfer replaces the NVS value in one operation, with no unowned interval.
+bool Ownership::change(const String &action, const String &tag) {
+  if (waiting() || !verify(action, tag)) return false;
+  if (action == "RELEASE") pending = action;
+  else {
+    if (action.length() != 69 || action.substring(0, 5) != "MOVE ") return false;
+    String key = action.substring(5, 69);
+    if (!validHex(key, 64) || key == store.getString("owner")) return false;
+    pending = key;
+  }
+  started = millis();
+  if (fingerprint().isEmpty()) { finish(false); return false; }
+  return true;
+}
+
 void Ownership::finish(bool accept) {
-  if (accept && waiting() && !expired() && !bound && !store.isKey("owner")) {
-    bound = store.putString("owner", pending) == pending.length() || store.isKey("owner");
+  if (accept && waiting() && !expired()) {
+    if (removing()) {
+      if (bound && store.remove("owner")) bound = false;
+    } else if (bound || !store.isKey("owner")) {
+      if (store.putString("owner", pending) == pending.length()) bound = true;
+    }
   }
   pending = "";
   nonce = "";

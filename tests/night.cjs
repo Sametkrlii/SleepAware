@@ -11,6 +11,7 @@ const cases=[
   ['empty',[],0],
   ['partial',rows(45),45],
   ['complete',rows(480),480],
+  ['complete 8h15',rows(495),495,end+15*60,1380,435],
   ['missing',rows(480,'18,,2'),480],
   ['resync',[...rows(45),...rows(45),[start+5,16,40,4]],45],
   ['boundaries',[[start-1,100,100,100],[start,15.6,30,0],[end-1,19.4,50,5],[end,100,100,100]],2],

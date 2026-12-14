@@ -13,6 +13,9 @@ public:
   void begin();
   String challenge();
   bool request(const String &key);
+  bool change(const String &action, const String &tag);
+  bool removing() const { return pending == "RELEASE"; }
+  bool replacing() const { return bound && waiting() && !removing(); }
   bool verify(const String &action, const String &tag);
   void finish(bool accept);
   bool waiting() const { return pending.length() != 0; }

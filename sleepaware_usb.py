@@ -212,7 +212,9 @@ def owner_command(fields):
         raise ValueError
     if action == 'claim':
         return 'CLAIM ' + proof
-    if action not in ('READ', 'NIGHT', 'DAY', 'AUTO', 'CLOCK', 'SENSORS', 'WEATHER', 'DEVICE'):
+    if action.startswith('MOVE ') and re.fullmatch('[0-9a-f]{64}', action[5:]):
+        return f'OWNER {proof} {action}'
+    if action not in ('RELEASE', 'READ', 'NIGHT', 'DAY', 'AUTO', 'CLOCK', 'SENSORS', 'WEATHER', 'DEVICE'):
         raise ValueError
     return f'OWNER {proof} {action}'
 

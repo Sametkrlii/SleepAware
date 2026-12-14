@@ -30,7 +30,9 @@ class USBTests(unittest.TestCase):
     def test_allowlist(self):
         proof = 'a'*64
         self.assertEqual(owner_command(dict(action=['READ'],proof=[proof])), 'OWNER '+proof+' READ')
-        for value in ['SAVED','PANEL DAY','READ\nSTATUS','HISTORY']:
+        for action in ['RELEASE', 'MOVE '+'b'*64]:
+            self.assertEqual(owner_command(dict(action=[action],proof=[proof])), 'OWNER '+proof+' '+action)
+        for value in ['MOVE bad','MOVE '+'a'*64+'\nSTATUS','SAVED','PANEL DAY','READ\nSTATUS','HISTORY']:
             with self.assertRaises(ValueError):
                 owner_command(dict(action=[value],proof=[proof]))
         with self.assertRaises(ValueError):

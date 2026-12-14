@@ -59,7 +59,23 @@ Yerel panel ve BLE denetimleri eskisi gibi çalışır. Gelecekteki uzaktan eri�
 3. Mac ve TFT’deki 10 karakteri karşılaştır. Eşleşiyorsa 60 saniye içinde 1. düğmeye kısa bas. 2. düğme iptal eder. Süre dolarsa cihaz sahipsiz kalır.
 4. `swift tools/Account.swift ev read` ile sonucu doğrula. Aynı komutta `read` yerine `day`, `night`, `auto`, `clock`, `sensors`, `weather` veya `device` kullanabilirsin. Her istek kart kimliği, tek kullanımlık doğrulama değeri ve eylemle imzalanır. Kart doğrulama değerini 10 saniye sonra reddeder.
 
-**Anahtarı koru.** Bu sürümde başka Mac’e taşıma, anahtar kurtarma ve sahip değiştirme akışı yoktur. Kart başına tek sahip kaydedilir. Anahtarını kaybettiğinde yerel paneli kullanabilirsin. Geliştirme kartında kimlik bilgileri NVS’de saklanır. Fiziksel belleğe karşı koruma ve uzak hesap altyapısı bu sürümün kapsamı dışındadır.
+### Hesap kurtarma ve devir
+
+Kart başına bir sahip vardır. Anahtar Zinciri’ni kaybetmeden önce hesabını yedekle. Depo kökünden çalıştırılan örnekler aşağıdadır. Hesap adları yerel etiketlerdir.
+
+| İşlem | Komut |
+| --- | --- |
+| Şifreli yedek oluştur | `swift tools/Account.swift ev backup ~/ev.sak` |
+| Yedeği boş bir hesap adına geri yükle | `swift tools/Account.swift yeni restore ~/ev.sak` |
+| Geri yüklemeyi kartla doğrula | `swift tools/Account.swift yeni read` |
+| Aynı Mac’te farklı bir hesaba devret | `swift tools/Account.swift ev transfer hedef` |
+| Sahipliği kaldır | `swift tools/Account.swift ev release` |
+
+Yedek hesabın tüm cihazlarına erişim sağlayan anahtarı içerir. Terminal’de en az 16 karakterlik güçlü, benzersiz bir parola kullan. Yedek AES-GCM ile şifrelenir, anahtar rastgele tuz ve 600.000 tur PBKDF2-HMAC-SHA256 ile türetilir. Dosyanın açılabildiği yazımdan sonra doğrulanır. Parolayı ayrı tut ve yedek dosyasını güvenli bir harici ortama kopyala. Yedekler mevcut dosyayı, geri yükleme mevcut hesabı değiştirmez. Anahtar, yedek veya parola kaybı için bulut kurtarma hizmeti yoktur.
+
+Devir ve kaldırma mevcut sahibin imzasını ve TFT’de doğru işlemle kodu görüp 60 saniye içinde 1. düğmeye kısa basmanı gerektirir. 2. düğme iptal eder. Devirde yeni hesap kart anahtarını tek yazımda değiştirir. Hedef hesapla `read` komutunu çalıştırarak doğrula. Başka bir Mac’e kendi hesabını taşımak için yedeği geri yükle. Başka bir kişiye devredeceksen kendi yedeğini paylaşma.
+
+**Gizlilik** Sahiplik değişimi Wi-Fi profillerini, BLE eşleşmelerini, ölçüm geçmişini veya Mac’teki anahtarları silmez. Fiziksel kartı başkasına vermeden önce bu bilgileri ayrıca temizle. Cihazdaki kayıtlar NVS ve LittleFS üzerinde bulunur. Yerel arayüzler güvenilen bir ortam gerektirir.
 
 ## Otomatik doğrulama
 
@@ -71,6 +87,13 @@ node tests/night.cjs
 ```
 
 İlk komut USB indirmesini ve sahiplik kodunu sınar. Mac testi ESP32 belleği ve zamanını taklit eder, imza kontrolünde CommonCrypto kullanır. İkinci komut aynı örnek geceleri web paneli ve uygulamanın Swift hesapları ile karşılaştırır. Ayrıca geçici bir önbellekte kesinti, tekrar eşitleme ve cihaz değişimini kontrol eder. Testler karta kayıt göndermez.
+
+### Gerçek kart ve iPhone testleri
+
+Geliştirme imzalı iPhone uygulaması, daha önce eşitlenmiş kart ve Xcode gerekir. iPhone kilidi açık olmalı. `xcrun devicectl list devices` ile telefonu, `ls /dev/cu.usbmodem*` ile kartı belirle.
+
+- **Kesinti testi** için USB köprüsünü ve seri monitörü geçici olarak kapat. `python3 -B tests/hardware.py IPHONE_KIMLIGI SERI_PORT` çalıştır. Komut uygulamayı test bayrağıyla açar. BLE bağlantısını kesip geri kurar, kartın Wi-Fi istasyonunu kısa süreli ayırır ve USB aktarımını sınar. Kullanılan köprüyü testten sonra yeniden başlat.
+- **Gece karşılaştırması** için köprü çalışırken ve telefon kartla aynı ağdayken `node tests/real-night.cjs IPHONE_KIMLIGI` çalıştır. Son yedi tamamlanmış geceyi gerçek iPhone raporu, ESP32 web paneli ve USB CSV üzerinden karşılaştırır. Son gecenin tam olmasını da şart koşmak için `--require-full` ekle. Fiziksel test komutları uygulamayı yeniden başlatır. İşlem sırasında kişisel verileri paylaşma.
 
 ## TFT ve fiziksel düğmeler
 

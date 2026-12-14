@@ -8,6 +8,12 @@ TFT sayfası ve modu karttan okunur. Ekran komutunun istek numarası ve uygulana
 
 *Güncel uygulamanın iPhone simülatöründe örnek verilerle alınan ekran görüntüsü.*
 
+## Uzun süreli kullanım için dağıtım
+
+Ücretsiz Personal Team profili oluşturulduktan yedi gün sonra sona erer. Aynı hesap ve uygulama kimliğiyle yeniden derleyip kurmak geçici çözümdür. [Apple üyelik karşılaştırması](https://developer.apple.com/support/compare-memberships/)
+
+Günlük kullanım için önerilen yol Apple Developer Program üyeliğiyle App Store üzerinden dağıtımdır. Üyelik tek başına Xcode’dan kurulan geliştirme sürümünü mağaza sürümüne dönüştürmez. İmzalama ve dağıtım yetkileri yapılandırılmalı, gizlilik beyanı ve donanım gereksinimleri hazırlanmalı, uygulama App Store Connect üzerinden incelemeye gönderilmelidir. Hedef kitle sınırlıysa Apple’dan listelenmeyen dağıtım talep edilebilir. Bağlantıyı bilen herkes bu sürümü indirebileceğinden hesap yetkilendirmesi yine gerekir. [Apple Developer Program](https://developer.apple.com/programs/whats-included/) · [Listelenmeyen uygulamalar](https://developer.apple.com/support/unlisted-app-distribution/)
+
 ## Mac’te derleme
 
 ```sh

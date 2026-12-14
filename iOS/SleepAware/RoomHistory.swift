@@ -441,3 +441,23 @@ private struct WeekScreen: View {
         }.background(canvas).navigationTitle("Geceleri karşılaştır")
     }
 }
+
+#if DEBUG
+extension RoomSnapshot {
+    // Aggregates only. Use the same seven completed windows as the UI.
+    func exportNightCheck() throws {
+        let reports: [[String: Any]] = (0..<7).map { offset in
+            let recent = clock.lastNight
+            let interval = (recent.lowerBound-offset*86400)..<(recent.upperBound-offset*86400)
+            let report = NightSummary(interval, self)
+            return ["range":[report.id,interval.upperBound], "coverage":report.coverage,
+                    "highlight":report.highlight, "count":report.recorded,
+                    "metrics":report.metrics.map { m -> [Any] in
+                        [m.count,m.inside,m.mean.map { ($0*10).rounded()/10 } as Any]
+                    }]
+        }
+        try JSONSerialization.data(withJSONObject: ["reports":reports, "generated":Date().timeIntervalSince1970]).write(
+            to: URL.documentsDirectory.appendingPathComponent("hardware-night.json"), options: .atomic)
+    }
+}
+#endif
