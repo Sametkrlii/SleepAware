@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import Mock
-from sleepaware_usb import export_csv, owner_command
+from sleepaware_usb import export_csv
 
 
 class USBTests(unittest.TestCase):
@@ -26,17 +26,6 @@ class USBTests(unittest.TestCase):
             device.request.side_effect = [(200,[1]), bad]
             with self.assertRaises(ValueError):
                 export_csv(device)
-
-    def test_allowlist(self):
-        proof = 'a'*64
-        self.assertEqual(owner_command(dict(action=['READ'],proof=[proof])), 'OWNER '+proof+' READ')
-        for action in ['RELEASE', 'MOVE '+'b'*64]:
-            self.assertEqual(owner_command(dict(action=[action],proof=[proof])), 'OWNER '+proof+' '+action)
-        for value in ['MOVE bad','MOVE '+'a'*64+'\nSTATUS','SAVED','PANEL DAY','READ\nSTATUS','HISTORY']:
-            with self.assertRaises(ValueError):
-                owner_command(dict(action=[value],proof=[proof]))
-        with self.assertRaises(ValueError):
-            owner_command(dict(action=['READ'],proof=['bad']))
 
 
 if __name__ == '__main__':

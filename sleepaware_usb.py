@@ -203,22 +203,6 @@ def export_csv(device):
     return ('\n'.join([header] + [rows[k] for k in sorted(rows)]) + '\n').encode()
 
 
-def owner_command(fields):
-    action = fields['action'][0]
-    if action == 'challenge':
-        return 'CHALLENGE'
-    proof = fields['proof'][0]
-    if not re.fullmatch('[0-9a-f]{64}', proof):
-        raise ValueError
-    if action == 'claim':
-        return 'CLAIM ' + proof
-    if action.startswith('MOVE ') and re.fullmatch('[0-9a-f]{64}', action[5:]):
-        return f'OWNER {proof} {action}'
-    if action not in ('RELEASE', 'READ', 'NIGHT', 'DAY', 'AUTO', 'CLOCK', 'SENSORS', 'WEATHER', 'DEVICE'):
-        raise ValueError
-    return f'OWNER {proof} {action}'
-
-
 def main():
     device = UsbDevice()
 
@@ -290,16 +274,14 @@ def main():
                 '/api/wifi/baglan': 'JOIN',
                 '/api/wifi/unut': 'FORGET',
             }
-            if self.path in network_actions or self.path in ('/api/weather', '/api/schedule', '/api/owner'):
+            if self.path in network_actions or self.path in ('/api/weather', '/api/schedule'):
                 try:
                     size = int(self.headers.get('Content-Length', '0'))
                     if not 0 < size <= 1024:
                         raise ValueError
                     fields = parse_qs(self.rfile.read(size).decode('utf-8'),
                                       keep_blank_values=True, errors='strict')
-                    if self.path == '/api/owner':
-                        command = owner_command(fields)
-                    elif self.path == '/api/schedule':
+                    if self.path == '/api/schedule':
                         command = 'SCHEDULE {} {}'.format(int(fields['bed'][0]), int(fields['wake'][0]))
                     elif self.path == '/api/weather':
                         city = int(fields['city'][0])
@@ -309,8 +291,6 @@ def main():
                     else:
                         command = network_command(network_actions[self.path], fields)
                 except (KeyError, ValueError, UnicodeError):
-                    if self.path == '/api/owner':
-                        return self.reply(400, {'mesaj': 'Invalid account request.'})
                     self.reply(400, {'mesaj': 'Invalid city.' if self.path == '/api/weather'
                                      else 'Invalid network name or password.'})
                     return

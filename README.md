@@ -50,33 +50,6 @@ ESP32 saati kendi internet bağlantısıyla eşitler ve İstanbul saat dilimini 
 
 **CSV indir** ile kayıtları cihazdan alabilirsin. İlk sütun UTC tabanlı Unix zaman damgasıdır. Mac paneli dosyaları USB üzerinden okur. Kart Wi-Fi ağına bağlı olmasa da kayıtları indirebilirsin. Aktarım kesilirse eksik bir CSV sunulmaz. Saat eşitlendikten sonra kısa Wi‑Fi kesintilerinde ve gece görüntüsünde kayıt devam eder. Derin uykuda kayıt durur.
 
-## Cihaz sahipliği ve yerel deneme
-
-Yerel panel ve BLE denetimleri eskisi gibi çalışır. Gelecekteki uzaktan erişim için ayrı bir sahiplik kanalı vardır. Bu sürümde hesap, Mac’in Anahtar Zinciri’ndeki anahtarla tanınır. Hesap adını bilmek tek başına yetmez. Bir Mac kullanıcısının Anahtar Zinciri’ni paylaşan kişiler birbirinden yalıtılmış sayılmaz. İnternet servisi veya dışarıdan erişim yoktur. Yerel paneli internete açma.
-
-1. Kartı USB ile bağla. Güncel Python köprüsünü başlat. Mac’te hizmet kuruluysa hizmetin çalıştırdığı kopyayı da güncelle.
-2. Depo kökünde `swift tools/Account.swift ev claim` çalıştır. `ev` yerel hesap adıdır. Komut bir kart anahtarı türetir. İlk aktarım için güvendiğin Mac’i ve USB bağlantısını kullan.
-3. Mac ve TFT’deki 10 karakteri karşılaştır. Eşleşiyorsa 60 saniye içinde 1. düğmeye kısa bas. 2. düğme iptal eder. Süre dolarsa cihaz sahipsiz kalır.
-4. `swift tools/Account.swift ev read` ile sonucu doğrula. Aynı komutta `read` yerine `day`, `night`, `auto`, `clock`, `sensors`, `weather` veya `device` kullanabilirsin. Her istek kart kimliği, tek kullanımlık doğrulama değeri ve eylemle imzalanır. Kart doğrulama değerini 10 saniye sonra reddeder.
-
-### Hesap kurtarma ve devir
-
-Kart başına bir sahip vardır. Anahtar Zinciri’ni kaybetmeden önce hesabını yedekle. Depo kökünden çalıştırılan örnekler aşağıdadır. Hesap adları yerel etiketlerdir.
-
-| İşlem | Komut |
-| --- | --- |
-| Şifreli yedek oluştur | `swift tools/Account.swift ev backup ~/ev.sak` |
-| Yedeği boş bir hesap adına geri yükle | `swift tools/Account.swift yeni restore ~/ev.sak` |
-| Geri yüklemeyi kartla doğrula | `swift tools/Account.swift yeni read` |
-| Aynı Mac’te farklı bir hesaba devret | `swift tools/Account.swift ev transfer hedef` |
-| Sahipliği kaldır | `swift tools/Account.swift ev release` |
-
-Yedek hesabın tüm cihazlarına erişim sağlayan anahtarı içerir. Terminal’de en az 16 karakterlik güçlü, benzersiz bir parola kullan. Yedek AES-GCM ile şifrelenir, anahtar rastgele tuz ve 600.000 tur PBKDF2-HMAC-SHA256 ile türetilir. Dosyanın açılabildiği yazımdan sonra doğrulanır. Parolayı ayrı tut ve yedek dosyasını güvenli bir harici ortama kopyala. Yedekler mevcut dosyayı, geri yükleme mevcut hesabı değiştirmez. Anahtar, yedek veya parola kaybı için bulut kurtarma hizmeti yoktur.
-
-Devir ve kaldırma mevcut sahibin imzasını ve TFT’de doğru işlemle kodu görüp 60 saniye içinde 1. düğmeye kısa basmanı gerektirir. 2. düğme iptal eder. Devirde yeni hesap kart anahtarını tek yazımda değiştirir. Hedef hesapla `read` komutunu çalıştırarak doğrula. Başka bir Mac’e kendi hesabını taşımak için yedeği geri yükle. Başka bir kişiye devredeceksen kendi yedeğini paylaşma.
-
-**Gizlilik** Sahiplik değişimi Wi-Fi profillerini, BLE eşleşmelerini, ölçüm geçmişini veya Mac’teki anahtarları silmez. Fiziksel kartı başkasına vermeden önce bu bilgileri ayrıca temizle. Cihazdaki kayıtlar NVS ve LittleFS üzerinde bulunur. Yerel arayüzler güvenilen bir ortam gerektirir.
-
 ## Otomatik doğrulama
 
 Mac’te Xcode komut satırı araçları, Python 3, Node.js ve Chromium kurulu Playwright ile depo kökünden çalıştır.
@@ -86,7 +59,7 @@ python3 -B -m unittest discover -s tests
 node tests/night.cjs
 ```
 
-İlk komut USB indirmesini ve sahiplik kodunu sınar. Mac testi ESP32 belleği ve zamanını taklit eder, imza kontrolünde CommonCrypto kullanır. İkinci komut aynı örnek geceleri web paneli ve uygulamanın Swift hesapları ile karşılaştırır. Ayrıca geçici bir önbellekte kesinti, tekrar eşitleme ve cihaz değişimini kontrol eder. Testler karta kayıt göndermez.
+İlk komut USB üzerinden CSV aktarımını sınar. İkinci komut aynı örnek geceleri web paneli ve uygulamanın Swift hesapları ile karşılaştırır. Ayrıca geçici bir önbellekte kesinti, tekrar eşitleme ve cihaz değişimini kontrol eder. Testler karta kayıt göndermez.
 
 ### Gerçek kart ve iPhone testleri
 

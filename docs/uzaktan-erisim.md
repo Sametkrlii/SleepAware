@@ -19,12 +19,9 @@ Tek cihaz 30 günde 43.200 gönderim yapar. Uygulama günde 30 dakika açıkken 
 
 Bu hacim her iki seçeneğin belirtilen ücretsiz kotalarına sığıyor. E-posta gönderimi, alan adı, yedekleme ve ücretli planlar ayrı değerlendirilir. [Supabase fiyatları](https://supabase.com/pricing), [fonksiyon kotaları](https://supabase.com/docs/guides/platform/manage-your-usage/edge-function-invocations), [Workers fiyatları](https://developers.cloudflare.com/workers/platform/pricing/), [D1 fiyatları](https://developers.cloudflare.com/d1/platform/pricing/).
 
-## Mevcut sahipliği telefona bağlama
+## Tek kartla kullanım
 
-1. Kullanıcı iPhone’da [e-postayla tek kullanımlık kod](https://supabase.com/docs/guides/auth/auth-email-passwordless) ile oturum açar. Yerel Mac hesap adı bulut kullanıcı kimliği olarak kabul edilmez.
-2. Sunucu kullanıcıya, karta ve kısa bir süreye bağlı tek kullanımlık eşleştirme isteği üretir. Mac’teki mevcut sahip isteği yetkilendirir. Kart TFT’deki kod ve fiziksel onaydan sonra ayrı bir cihaz anahtarı oluşturur. Özel anahtar kartta kalır. İlk kayıt sırasında güvenilen Mac, cihazın açık anahtarını doğrulanmış oturuma bağlar. Mevcut yerel anahtar sunucuya gönderilmez.
-3. Sunucu, cihaz kimliği başına tek sahip uygular. Telefona yalnız kendi cihazının satırlarını okumak için [satır düzeyi erişim](https://supabase.com/docs/guides/database/postgres/row-level-security) verilir. Cihaz kaydı ve ölçüm yazımı yalnızca doğrulanmış sunucu işlemlerinden geçer. Başka hesapla okuma, yazma ve yeniden sahiplenme testleri zorunludur.
-4. Kaybolan telefon için oturum iptali, Mac değişimi için fiziksel onaylı anahtar yenileme ve cihaz devrinde eski erişimin kaldırılması tasarlanır. Yerel sürümde şifreli hesap yedeği ve fiziksel onaylı devir mevcuttur. Uzak oturum iptali ve bulut bağlantılı cihaz devri ayrıca tasarlanmalıdır.
+Yerel kullanım için hesap gerekmez. İleride uzaktan erişim eklenirse telefon ve kart ayrı ayrı doğrulanmalı, kart kimliği tek başına erişim izni vermemelidir. Yerel HTTP paneli internete açılmamalıdır.
 
 ## Kart kaynakları ve ikinci sürüm
 
