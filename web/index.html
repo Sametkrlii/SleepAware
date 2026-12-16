@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SleepAware · Oda ölçümleri</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <strong><svg viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/><path d="M17 2v6m-3-3h6"/></svg>SleepAware</strong>
+  <button id="refresh"><svg viewBox="0 0 24 24"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 16-1l1 2M3 14l1 2a8.5 8.5 0 0 0 16-1"/></svg>Yenile</button>
+</header>
+<main>
+  <section class="cover">
+    <div id="connection" role="status">Bağlanıyor…</div>
+    <h1>Yatak odası</h1>
+    <p id="last-update">Ölçüm bekleniyor</p>
+  </section>
+  <h2>Son ölçümler</h2>
+  <section class="sensors" aria-label="Oda sensörleri">
+    <article>
+      <h3><svg viewBox="0 0 24 24"><path d="M9 13V5a3 3 0 0 1 6 0v8a5 5 0 1 1-6 0Zm3-5v9"/><circle cx="12" cy="17" r="1"/></svg>Sıcaklık</h3>
+      <b id="temperature">—</b> °C
+    </article>
+    <article>
+      <h3><svg viewBox="0 0 24 24"><path d="M12 2Q5 11 5 14a7 7 0 1 0 14 0q0-3-7-12ZM8 14q0 3 3 4"/></svg>Bağıl nem</h3>
+      <b id="humidity">—</b> %
+    </article>
+    <article>
+      <h3><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg>Işık</h3>
+      <b id="light">—</b> lux
+    </article>
+  </section>
+  <footer><span>ESP32-C3 · Cloudflare</span><span id="age"></span></footer>
+</main>
+</body>
+</html>
