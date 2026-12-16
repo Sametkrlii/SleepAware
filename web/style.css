@@ -37,3 +37,6 @@ footer { padding:24px 0; color:#a1abc1; font-size:13px; flex-wrap:wrap }
  p,footer { font-size:12px }
  .cover { padding:36px 16px; text-shadow:0 1px 5px #000 }
 }
+.choices {display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.choices button[aria-pressed=true] {background:#c7bbff;color:#131623}
+.choices button {min-height:44px}
