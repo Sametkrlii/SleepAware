@@ -25,7 +25,7 @@ export default {
       return new Response(null, {status:405, headers});
     try {
       if (url.pathname === '/api/latest') {
-        const result = await fetch('https://sleepaware-api.sleepaware-cloud.workers.dev/v1/measurements/latest', {
+        const result = await (env.API || globalThis).fetch('https://sleepaware-api.sleepaware-cloud.workers.dev/v1/measurements/latest', {
           headers:{Authorization:'Bearer ' + env.READ_TOKEN}, redirect:'manual',
           signal:AbortSignal.timeout(8000)
         });
