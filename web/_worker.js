@@ -2,7 +2,7 @@
 const assets = new Set(['/', '/index.html', '/room.jpg', '/style.css', '/app.js']);
 const headers = {
   'Cache-Control': 'private, no-store',
-  'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+  'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://sleepaware-panel.sleepaware-cloud.workers.dev wss://sleepaware.pages.dev; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Cross-Origin-Resource-Policy': 'same-origin'
@@ -28,6 +28,10 @@ export default {
       return env.LIVE.fetch('https://live/watch',{headers:{
         Upgrade:'websocket',Authorization:'Bearer '+env.CONTROL_TOKEN
       }});
+    }
+    if (url.pathname === '/api/read' && env.LIVE && env.CONTROL_TOKEN && request.method==='GET') {
+      const r=await env.LIVE.fetch('https://live/read'+url.search,{headers:{Authorization:'Bearer '+env.CONTROL_TOKEN}});
+      return new Response(r.body,{status:r.status,headers:{...headers,'Content-Type':'application/json'}});
     }
     if (url.pathname === '/api/display' && env.CONTROL_TOKEN) {
       const post = request.method === 'POST';

@@ -1,65 +1,194 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>SleepAware · Oda ölçümleri</title>
-  <link rel="stylesheet" href="style.css">
-  <script defer src="app.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SleepAware · Device dashboard</title>
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header>
-  <strong><svg viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/><path d="M17 2v6m-3-3h6"/></svg>SleepAware</strong>
-  <button id="refresh"><svg viewBox="0 0 24 24"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 16-1l1 2M3 14l1 2a8.5 8.5 0 0 0 16-1"/></svg>Yenile</button>
-</header>
-<main>
-  <section class="cover">
-    <div id="connection" role="status">Bağlanıyor…</div>
-    <h1>Yatak odası</h1>
-    <p id="last-update">Ölçüm bekleniyor</p>
-  </section>
-  <h2>Son ölçümler</h2>
-  <section class="sensors" aria-label="Oda sensörleri">
-    <article>
-      <h3><svg viewBox="0 0 24 24"><path d="M9 13V5a3 3 0 0 1 6 0v8a5 5 0 1 1-6 0Zm3-5v9"/><circle cx="12" cy="17" r="1"/></svg>Sıcaklık</h3>
-      <b id="temperature">—</b> °C
-    </article>
-    <article>
-      <h3><svg viewBox="0 0 24 24"><path d="M12 2Q5 11 5 14a7 7 0 1 0 14 0q0-3-7-12ZM8 14q0 3 3 4"/></svg>Bağıl nem</h3>
-      <b id="humidity">—</b> %
-    </article>
-    <article>
-      <h3><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg>Işık</h3>
-      <b id="light">—</b> lux
-    </article>
-  </section>
-  <section id="display">
-    <h2>TFT ekranı</h2>
-    <p id="state" role="status">Kart bekleniyor…</p>
-    <div class="choices" aria-label="Sayfa"></div>
-    <div class="choices" aria-label="Mod"></div>
-  </section>
-  <section id="settings">
-    <h2>Cihaz ayarları</h2>
-    <p id="actual">Canlı kart bağlantısı bekleniyor…</p>
-    <fieldset disabled>
-      <form id="schedule">
-        <label>Yatış (Türkiye)<input id="bed" type="time" required></label>
-        <label>Uyanış<input id="wake" type="time" required></label>
-        <button>Programı kaydet</button>
-      </form>
-      <form id="lighting">
-        <label>Gece ışığı sınırı (1–100 lx)<input id="limit" type="number" min="1" max="100" required></label>
-        <button>Hedefi kaydet</button>
-      </form>
-      <form id="weather">
-        <label>Hava durumu<select id="city"></select></label>
-        <button>Şehri kaydet</button>
-      </form>
-    </fieldset>
-    <p id="result" role="status"></p>
-  </section>
-  <footer><span>ESP32-C3 · Cloudflare</span><span id="age"></span></footer>
-</main>
+  <noscript><p><a href="http://localhost:8080/">Open the SleepAware dashboard</a>. Live measurements require JavaScript.</p></noscript>
+  <main>
+    <header>
+      <div class="brand"><span class="brand-icon" aria-hidden="true">☾</span> SleepAware</div>
+      <div class="status-group">
+        <span id="usb-baglanti" class="status"><span data-i18n>Waiting for USB</span></span>
+        <span id="wifi-durum-rozeti" class="status wifi-status">
+          <span id="wifi-simge" class="wifi-icon" data-level="0" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span id="wifi-baglanti"><span data-i18n>Waiting for Wi-Fi</span></span>
+        </span>
+      </div>
+    <div class="language-switch" role="group" aria-label="Language / Dil"><button type="button" data-language="en" aria-pressed="true">EN</button> <button type="button" data-language="tr" aria-pressed="false">TR</button></div>
+    </header>
+
+    <section class="hero" aria-labelledby="baslik">
+      <div><h1 id="baslik"><span data-i18n>Your room</span></h1><p id="durum" role="status"><span data-i18n>Reading measurements from the device…</span></p></div>
+      <div class="hero-clock"><strong id="kart-saat">—:—</strong><span id="kart-tarih"><span data-i18n>Device clock</span></span></div>
+      <small class="concept" data-i18n>Concept visual</small>
+    </section>
+
+    <div class="metrics-heading"><h2 data-i18n>Room measurements</h2><span id="updated"></span></div>
+    <dl class="metrics" data-i18n-label aria-label="Room measurements">
+      <div class="metric">
+        <dt><span aria-hidden="true">♨</span><button class="metric-link" type="button" data-history-metric="sicaklik"><span data-i18n>Temperature</span> ↗</button></dt>
+        <dd><span id="sicaklik">—</span> <small>°C</small></dd>
+        <dd class="metric-detail"><span id="sicaklik-yorum" class="metric-state"><span data-i18n>Waiting</span></span><small><span data-i18n>Night target 15.6–19.4 °C</span></small></dd>
+      </div>
+      <div class="metric">
+        <dt><span aria-hidden="true">◒</span><button class="metric-link" type="button" data-history-metric="nem"><span data-i18n>Humidity</span> ↗</button></dt>
+        <dd><span id="nem">—</span> <small>%</small></dd>
+        <dd class="metric-detail"><span id="nem-yorum" class="metric-state"><span data-i18n>Waiting</span></span><small><span data-i18n>Target 30–50%</span></small></dd>
+      </div>
+      <div class="metric">
+        <dt><span aria-hidden="true">☼</span><button class="metric-link" type="button" data-history-metric="lux"><span data-i18n>Light</span> ↗</button></dt>
+        <dd><span id="lux">—</span> <small>lx</small></dd>
+        <dd class="metric-detail"><span id="lux-yorum" class="metric-state"><span data-i18n>Waiting</span></span><small><span id="light-target"></span></small></dd>
+      </div>
+    </dl>
+
+    <section id="night" class="panel night-summary"><h2><span data-i18n>Night report</span> <small id="night-coverage-label"></small></h2><strong id="night-highlight"></strong><p id="night-result" class="note"></p><div id="night-means"></div>
+      <div class="night-actions"><a class="night-link" href="#week" data-i18n>Compare nights</a><button type="button" id="night-inspect" data-i18n>Explore this night</button></div>
+    </section>
+    <section class="panel" id="week"><a class="night-link" href="#night" data-i18n>Night report</a><h2 data-i18n>Compare nights</h2><div class="metric-switch" id="week-metric"><button type="button" data-tone="1" aria-controls="week-list" aria-pressed="true"><span aria-hidden="true">🌡️</span><span data-i18n>Temperature</span></button><button type="button" data-tone="2" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">💧</span><span data-i18n>Humidity</span></button><button type="button" data-tone="3" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">☀️</span><span data-i18n>Light</span></button><button type="button" hidden data-tone="0" aria-controls="week-list" aria-pressed="false"><span aria-hidden="true">◈</span><span id="all-metrics"></span></button></div><div class="choices"><a class="night-link" href="#night-demo" data-i18n>View demo nights</a><select id="week-mode" data-i18n-label aria-label="Comparison"><option value="mean" data-i18n>Nightly averages</option><option value="range" data-i18n>Time in range</option></select><span class="hint"><button type="button" data-i18n-label aria-label="More information" aria-describedby="week-note"><span aria-hidden="true">i</span></button><span id="week-note" role="tooltip"></span></span></div><div id="week-list"></div>
+      <details><summary data-i18n>References and calculation</summary><p id="ref-note"></p>
+      <a href="https://health.clevelandclinic.org/what-is-the-ideal-sleeping-temperature-for-my-bedroom">Cleveland Clinic</a> · <a href="https://www.epa.gov/mold/mold-course-chapter-2">EPA</a> · <a href="https://doi.org/10.1371/journal.pbio.3001571">Brown et al.</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/28992236/">HEIJO-KYO</a></details>
+    </section>
+    <section class="panel" id="night-demo">
+      <a href="#week" data-i18n>Compare nights</a>
+      <h2 data-i18n>Demo nights</h2>
+      <p data-i18n>Example nightly averages for a week.</p>
+      <table class="demo-table">
+        <thead><tr><th scope="col" data-i18n>Night</th><th scope="col" data-i18n>Temperature</th><th scope="col" data-i18n>Humidity</th><th scope="col" data-i18n>Light</th></tr></thead>
+        <tbody id="demo-averages"></tbody>
+      </table>
+    </section>
+    <nav class="home-nav"><section><h2 data-i18n>Room and surroundings</h2><div class="jumps"><a href="#history"><span class="tile-icon" aria-hidden="true">◷</span><span><span data-i18n>Measurement history</span><small data-card="history" data-copy="updated"></small></span><span class="tile-arrow">↗</span></a><a href="#hava-baslik"><span class="tile-icon" aria-hidden="true">☁</span><span><span data-i18n>Outdoor weather</span><small data-card="hava-baslik" data-copy="hava-sicaklik"></small></span><span class="tile-arrow">↗</span></a></div></section><section><h2 data-i18n>Night and sleep</h2><div class="jumps"><a href="#night"><span class="tile-icon" aria-hidden="true">☾</span><span><span data-i18n>Night report</span><small data-card="night" data-copy=""></small></span><span class="tile-arrow">↗</span></a><a href="#schedule"><span class="tile-icon" aria-hidden="true">◴</span><span><span data-i18n>Sleep schedule</span><small data-card="schedule" data-copy=""></small></span><span class="tile-arrow">↗</span></a></div></section><section><h2 data-i18n>Device and connections</h2><div class="jumps"><a href="#ekran-baslik"><span class="tile-icon" aria-hidden="true">▣</span><span><span data-i18n>TFT display</span><small data-card="ekran-baslik" data-copy="ekran-durum"></small></span><span class="tile-arrow">↗</span></a><a href="#wifi-baslik"><span class="tile-icon" aria-hidden="true">⌁</span><span><span data-i18n>Connections</span><small data-card="wifi-baslik" data-copy="wifi-baglanti"></small></span><span class="tile-arrow">↗</span></a><a href="#sensor-baslik"><span class="tile-icon" aria-hidden="true">◉</span><span><span data-i18n>Device status</span><small data-card="sensor-baslik" data-copy="sht31"></small></span><span class="tile-arrow">↗</span></a></div></section></nav><a id="home-link" href="#home" data-i18n>← Room overview</a>
+    <div class="panels">
+      <div class="stack">
+        <section class="panel" aria-labelledby="ekran-baslik">
+          <div class="section-head"><h2 id="ekran-baslik"><span data-i18n>TFT display</span></h2><span id="ekran-durum" class="status"><span data-i18n>Waiting</span></span></div>
+          <div class="field">
+            <span id="sayfa-baslik"><span data-i18n>Display page</span></span>
+            <div class="choices" role="group" aria-labelledby="sayfa-baslik">
+              <button type="button" data-action="clock" aria-pressed="false" disabled><span data-i18n>🕒 Clock</span></button>
+              <button type="button" data-action="sensors" aria-pressed="false" disabled><span data-i18n>📊 Measurements</span></button>
+              <button type="button" data-action="weather" aria-pressed="false" disabled><span data-i18n>☁ Weather</span></button>
+              <button type="button" data-action="device" aria-pressed="false" disabled><span data-i18n>⚙️ Device</span></button>
+            </div>
+            <div class="choices" role="group" data-i18n-label aria-label="Navigate pages">
+              <button type="button" data-action="prev" disabled><span data-i18n>← Back</span></button>
+              <button type="button" data-action="next" disabled><span data-i18n>Next →</span></button>
+            </div>
+          </div>
+          <div class="field">
+            <span id="mod-baslik"><span data-i18n>Display mode</span></span>
+            <div class="choices" role="group" aria-labelledby="mod-baslik">
+              <button type="button" data-action="auto" aria-pressed="false" disabled><span data-i18n>Automatic</span></button>
+              <button type="button" data-action="day" aria-pressed="false" disabled><span data-i18n>Day</span></button>
+              <button type="button" data-action="night" aria-pressed="false" disabled><span data-i18n>Night</span></button>
+            </div>
+            <small data-i18n>Automatic mode follows your sleep schedule.</small>
+          </div>
+          <p id="ekran-mesaj" class="note feedback" role="status"></p>
+          <div class="choices" role="group" aria-label="TFT language / TFT dili">
+            <button type="button" data-action="lang-en" aria-pressed="false" disabled><span data-i18n>TFT English</span></button>
+            <button type="button" data-action="lang-tr" aria-pressed="false" disabled><span data-i18n>TFT Turkish</span></button>
+          </div>
+
+          <p id="oda-skoru" class="note"></p>
+        </section>
+        <section class="panel" aria-labelledby="schedule">          <form id="schedule-form"><h3 id="schedule" class="subheading" data-i18n>Sleep schedule</h3>
+            <div class="choices"><label><span data-i18n>Bedtime</span><input id="bedtime" type="time" required disabled></label>
+            <label><span data-i18n>Wake time</span><input id="waketime" type="time" required disabled></label></div>
+            <div><button disabled data-i18n>Save on device</button></div><small role="status" id="schedule-msg"></small>
+          </form>
+<form id="lighting"><label for="limit" class="subheading" id="limit-label"></label>
+<input id="limit" type="number" required min="1" max="100" disabled>
+<button disabled data-i18n>Save on device</button><small role="status" id="limit-msg"></small></form>
+</section><section class="panel" aria-labelledby="buton-baslik">
+          <h2 id="buton-baslik"><span data-i18n>Physical buttons</span></h2>
+          <article class="key-card"><div class="key-head"><strong data-i18n>Button 1</strong><small>GPIO0</small><span class="count" id="sayac-ekran">—</span></div><p data-i18n>Tap for the next page. Hold for 1 second to turn off the screen, then release to sleep. Tap again to wake.</p></article>
+          <article class="key-card"><div class="key-head"><strong data-i18n>Button 2</strong><small>GPIO20</small><span class="count" id="sayac-gece">—</span></div><p data-i18n>Tap to go back one page. Double-tap to change the display language. Hold for 2 seconds to switch night mode on or off.</p></article>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="panel" aria-labelledby="hava-baslik">
+          <h2 id="hava-baslik"><span data-i18n>Outdoor weather</span></h2>
+          <div class="weather-now" id="hava-verileri" hidden>
+            <span class="weather-icon" id="hava-simge" aria-hidden="true"></span>
+            <div><strong id="hava-sicaklik"></strong><p class="note" id="hava-kosul"></p></div>
+          </div>
+          <dl class="weather-details" id="hava-detay" hidden>
+            <div><dt><span data-i18n>Feels like</span></dt><dd id="hava-his"></dd></div>
+            <div><dt><span data-i18n>Low / high</span></dt><dd id="hava-aralik"></dd></div>
+            <div><dt><span data-i18n>Wind</span></dt><dd id="hava-ruzgar"></dd></div>
+          </dl>
+          <p class="note" id="hava-durum" role="status"><span data-i18n>Waiting for device weather data…</span></p>
+          <form id="hava-form">
+            <label class="field"><span data-i18n>City</span>
+              <select id="hava-sehir" name="city" disabled></select>
+            </label>
+            <div class="choices"><button id="hava-yenile" disabled><span data-i18n>Apply and refresh</span></button></div>
+          </form>
+          <section class="forecast" id="saatlik-tahmin" aria-labelledby="tahmin-baslik" hidden>
+            <h3 class="subheading" id="tahmin-baslik"><span data-i18n>Next 12 hours</span></h3>
+            <div class="forecast-legend note">
+              <span class="temperature-key" id="tahmin-sicaklik-olcek"></span>
+              <span class="precipitation-key"><span data-i18n>Chance of precipitation</span></span><span class="hint"><button type="button" data-i18n-label aria-label="More information" aria-describedby="forecast-info"><span aria-hidden="true">i</span></button><span id="forecast-info" role="tooltip" data-i18n>The line follows hourly temperatures. Hover over or tap a blue bar for rain probability.</span></span>
+            </div>
+            <div class="forecast-scroll" tabindex="0" role="region" data-i18n-label aria-label="Hourly weather charts">
+              <ol class="forecast-hours" id="tahmin-saatleri"></ol>
+            </div>
+          </section>
+          <small><span data-i18n>Weather source</span> <a href="https://open-meteo.com/">Open‑Meteo</a></small>
+        </section>
+        <section class="panel" aria-labelledby="wifi-baslik">
+          <div class="wifi-heading"><h2 id="wifi-baslik"><span data-i18n>Wi-Fi settings</span></h2>
+          <div class="hint startup-hint"><button type="button" aria-describedby="startup-timing" data-i18n>Details</button><span id="startup-timing" role="tooltip"></span></div></div>
+          <p class="note" id="wifi-detay"><span data-i18n>Waiting for the device…</span></p>
+
+          <h3 class="subheading"><span data-i18n>Saved networks</span> <span class="note" id="ag-adet"></span></h3>
+          <ul id="kayitli-aglar" class="saved-list"></ul>
+          <form id="wifi-form" method="post" action="/api/wifi">
+            <label class="field"><span data-i18n>Nearby 2.4 GHz networks</span>
+              <select name="ag" required disabled><option value="" data-i18n>Select a network</option></select>
+            </label>
+            <label class="field"><span data-i18n>Or enter the network name</span>
+              <input name="manuel" maxlength="32" autocomplete="off" disabled>
+            </label>
+            <label class="field"><span data-i18n>Password</span>
+              <input name="sifre" type="password" minlength="8" maxlength="63" autocomplete="new-password" disabled>
+            </label>
+            <div class="wifi-actions">
+              <button type="button" id="tara" disabled><span data-i18n>Scan networks</span></button>
+              <button type="submit" data-path="/api/wifi/kaydet" disabled><span data-i18n>Save only</span></button>
+              <button class="primary" type="submit" data-path="/api/wifi" disabled><span data-i18n>Connect and save</span></button>
+            </div>
+            <p id="tarama-durum" class="note feedback" role="status"></p>
+          </form>
+          <p id="wifi-durum" class="note feedback" role="status"></p>
+          <small><span data-i18n>Changing Wi-Fi can change the dashboard address. Find the new IP on the TFT Device page.</span></small>
+        </section>
+        <section class="panel" aria-labelledby="history"><h2 id="history" data-i18n>Measurement history</h2>
+          <a class="night-link" id="night-back" href="#night" hidden data-i18n>Night report</a><p id="night-plot-caption" hidden></p><div id="graph"><div class="metric-switch" role="group" data-i18n-label aria-label="Measurement">
+              <button type="button" data-tone="1" data-graph-choice="sicaklik" aria-controls="history-chart" aria-pressed="false"><span aria-hidden="true">🌡️</span><span data-i18n>Temperature</span></button>
+              <button type="button" data-tone="2" data-graph-choice="nem" aria-controls="history-chart" aria-pressed="false"><span aria-hidden="true">💧</span><span data-i18n>Humidity</span></button>
+              <button type="button" data-tone="3" data-graph-choice="lux" aria-controls="history-chart" aria-pressed="true"><span aria-hidden="true">☀️</span><span data-i18n>Light</span></button>
+            </div>
+            <span class="hint"><button type="button" data-i18n-label aria-label="More information" aria-describedby="graph-info"><span aria-hidden="true">i</span></button><span id="graph-info" role="tooltip"></span></span><div class="plot-row"><output id="picked" aria-live="polite"></output><svg id="history-chart" viewBox="0 0 545 156" tabindex="0" role="group"></svg></div>
+            <div class="choices"><button type="button" data-hours="1" aria-pressed="false" data-i18n>Last 1 hour</button><button type="button" data-hours="3" aria-pressed="false" data-i18n>Last 3 hours</button><button type="button" data-hours="12" aria-pressed="true" data-i18n>Last 12 hours</button></div></div>
+          <a id="gecmis-linki" class="export" download="SleepAware.csv" hidden><span aria-hidden="true">⇩</span> <span data-i18n>Download CSV</span></a>
+          <p id="history-status" class="note" data-i18n>Waiting for the device…</p>
+        </section>
+        <section class="panel" aria-labelledby="sensor-baslik">
+          <h2 id="sensor-baslik"><span data-i18n>Sensor status</span></h2>
+          <div class="button-item"><strong><span data-i18n>SHT31 · temperature and humidity</span></strong><span id="sht31" class="status"><span data-i18n>Waiting</span></span></div>
+          <div class="button-item"><strong><span data-i18n>BH1750 · light</span></strong><span id="bh1750" class="status"><span data-i18n>Waiting</span></span></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script src="/app.js"></script>
 </body>
 </html>
