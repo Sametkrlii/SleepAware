@@ -21,6 +21,14 @@ export default {
       return new Response('Giriş gerekli', {status:401, headers:{
         ...headers, 'WWW-Authenticate':'Basic realm="SleepAware"'
       }});
+    if (url.pathname === '/api/live' && env.LIVE && env.CONTROL_TOKEN) {
+      const origin=request.headers.get('Origin');
+      if ((origin && origin!==url.origin) || request.headers.get('Upgrade')?.toLowerCase()!=='websocket')
+        return new Response(null,{status:403,headers});
+      return env.LIVE.fetch('https://live/watch',{headers:{
+        Upgrade:'websocket',Authorization:'Bearer '+env.CONTROL_TOKEN
+      }});
+    }
     if (url.pathname === '/api/display' && env.CONTROL_TOKEN) {
       const post = request.method === 'POST';
       if (request.method !== 'GET' && !post) return new Response(null,{status:405,headers});
@@ -29,8 +37,15 @@ export default {
           Number(request.headers.get('Content-Length') ?? 999)>128))
         return new Response(null,{status:403,headers});
       try {
+        const payload=post ? await request.text() : undefined;
+        if(env.LIVE) {
+          const live=await env.LIVE.fetch(post?'https://live/command':'https://live/state',{
+            method:request.method,body:payload,headers:{Authorization:'Bearer '+env.CONTROL_TOKEN,'Content-Type':'application/json'}
+          });
+          if(live.status!==503) return Response.json(await live.json(),{status:live.status,headers});
+        }
         const upstream = await (env.API || globalThis).fetch('https://sleepaware-api.sleepaware-cloud.workers.dev/v1/display',{
-          method:request.method, redirect:'manual', body:post ? await request.text() : undefined,
+          method:request.method, redirect:'manual', body:payload,
           headers:{Authorization:'Bearer '+env.CONTROL_TOKEN,'Content-Type':'application/json'}
         });
         return Response.json(await upstream.json(),{status:upstream.status,headers});

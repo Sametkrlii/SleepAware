@@ -4,6 +4,6 @@
  "compatibility_date":"2026-12-08",
  "workers_dev":true,
  "preview_urls":false,
- "services":[{"binding":"API","service":"sleepaware-api"}],
+ "services":[{"binding":"LIVE","service":"sleepaware-live"},{"binding":"API","service":"sleepaware-api"}],
  "assets":{"directory":"../web","binding":"ASSETS","run_worker_first":true}
 }

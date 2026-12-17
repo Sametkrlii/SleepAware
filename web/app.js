@@ -1,3 +1,4 @@
+let socket, retry, lastPush = 0;
 const el = id => document.getElementById(id);
 const number = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
 const date = new Intl.DateTimeFormat('tr-TR', {
@@ -9,7 +10,7 @@ let message = 'Bağlanıyor…';
 
 function render() {
   const age = Math.floor((Date.now() - sampledAt) / 1000);
-  el('connection').textContent = message || (age >= 120 ? 'Son kayıt · Veri eski' : 'Veri güncel');
+  el('connection').textContent = message || (liveNow() ? 'Canlı · WebSocket' : age >= 120 ? 'Son kayıt · Veri eski' : 'Veri güncel');
   el('connection').classList.toggle('live', !message && age < 120);
   for (const key of ['temperature', 'humidity', 'light']) {
     el(key).textContent = Number.isFinite(sample?.[key]) ? number.format(sample[key]) : '—';
@@ -28,6 +29,7 @@ async function refresh() {
     if (!response.ok) throw new Error();
     const {measurement, ageSeconds} = await response.json();
     if (measurement !== null && (!Number.isFinite(measurement?.epoch) || !Number.isFinite(ageSeconds))) throw new Error();
+    if (sample && measurement?.epoch < sample.epoch) return;
     sample = measurement;
     sampledAt = Date.now() - ageSeconds * 1000;
     message = sample ? '' : 'Henüz kayıt yok';
@@ -40,9 +42,9 @@ async function refresh() {
 }
 
 el('refresh').onclick = refresh;
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !liveNow()) refresh(); });
 setInterval(render, 1000);
-setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+setInterval(() => { if (!document.hidden && !liveNow()) refresh(); }, 30000);
 refresh();
 
 const labels = ['Saat','Ölçümler','Hava','Cihaz','Otomatik','Gündüz','Gece'];
@@ -58,6 +60,10 @@ const controls = labels.map((label,target)=>{
 async function updateDisplay(target) {
   if (sending) return;
   clearTimeout(timer);
+  if (target===undefined && liveNow()) {
+    timer=setTimeout(()=>updateDisplay(),5000);
+    return;
+  }
   sending = true;
   const post = target !== undefined;
   if (post) {
@@ -75,17 +81,7 @@ async function updateDisplay(target) {
     const response=await fetch('/api/display',{cache:'no-store',signal:AbortSignal.timeout(8000)});
     if (!response.ok) throw Error();
     const s=await response.json();
-    lastState=s;
-    if (pending && (s.id!==pending || s.status!=='pending')) {
-      feedback=s.id===pending && s.status==='confirmed'?'Kart onayladı':'Komut onaylanmadı';
-      pending=null;
-    }
-    el('state').textContent = !s.online ? 'Kart çevrimdışı · Son bilinen durum' :
-      s.status==='pending'?'Kart onayı bekleniyor…':feedback || 'Kart bağlı';
-    controls.forEach((b,i)=>{
-      b.disabled=!s.online || s.status==='pending';
-      b.setAttribute('aria-pressed',String(i===s.page || i===s.mode+4));
-    });
+    if (!liveNow()) showDisplay(s);
   } catch {
     if(post) feedback='Komut onaylanmadı';
     el('state').textContent=feedback || 'Kart durumu alınamadı';
@@ -97,3 +93,53 @@ async function updateDisplay(target) {
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden) updateDisplay()});
 updateDisplay();
+
+function showDisplay(s) {
+    lastState=s;
+    if (pending && (s.id!==pending || s.status!=='pending')) {
+      feedback=s.id===pending && s.status==='confirmed'?'Kart onayladı':'Komut onaylanmadı';
+      pending=null;
+    }
+    el('state').textContent = !s.online ? 'Kart çevrimdışı · Son bilinen durum' :
+      s.status==='pending'?'Kart onayı bekleniyor…':feedback || 'Kart bağlı';
+    controls.forEach((b,i)=>{
+      b.disabled=!s.online || s.status==='pending';
+      b.setAttribute('aria-pressed',String(i===s.page || i===s.mode+4));
+    });
+
+}
+function liveNow() { return Date.now()-lastPush < 8000; }
+function connectLive() {
+  clearTimeout(retry);
+  if (location.protocol!=='https:' || document.hidden || socket) return;
+  const ws = new WebSocket('wss://'+location.host+'/api/live');
+  socket = ws;
+  ws.onmessage = event => {
+    if (socket!==ws) return;
+    const s = JSON.parse(event.data);
+    if (s.type==='offline') {
+      lastPush=0;
+      showDisplay({online:false});
+      return;
+    }
+    if (s.measurement) {
+      lastPush=Date.now();
+      sample=s.measurement;
+      sampledAt=lastPush-s.ageSeconds*1000;
+      message='';
+      render();
+    }
+    showDisplay(s);
+  };
+  ws.onclose=()=>{
+    if (socket!==ws) return;
+    lastPush=0;
+    socket=null;
+    retry=setTimeout(connectLive,3000);
+  };
+}
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) {socket?.close();socket=null;lastPush=0;}
+  else connectLive();
+});
+connectLive();
