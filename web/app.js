@@ -745,6 +745,7 @@
             wifiDurum.textContent = mesaj ? (veri.wifiDeneme ? mesaj : t("Last network action · ") + mesaj) : '';
           }
         }
+        if (!veri) showLastReading();
         if (revision === panelRevision) paneliGoster(veri?.mod ? veri : null);
         if (veri && !panelHazir && !ekranIstekGonderiliyor) {
           ekranMesaj.textContent = t("Update the device firmware to use display controls.");
@@ -1190,7 +1191,7 @@
 
 // Adapter for the same views served by the local board.
 const actions=['clock','sensors','weather','device','auto','day','night'];
-let liveState, received=0, stream, commandBusy=false, previousCity, previousLimit;
+let lastSample, liveState, received=0, stream, commandBusy=false, previousCity, previousLimit;
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const fresh=()=>liveState?.online && Date.now()-received<7500;
 function connect(){
@@ -1201,7 +1202,7 @@ function connect(){
     const s=JSON.parse(event.data);
     if(s.type==='offline'){liveState=null;guncelle();return}
     if(!s.measurement)return;
-    liveState=s;received=Date.now();
+    lastSample=s.measurement;liveState=s;received=Date.now();
     guncelle();
   };
   ws.onclose=()=>{if(stream===ws){stream=null;setTimeout(connect,2200)}};
@@ -1230,6 +1231,7 @@ async function current(){
   if(fresh())return liveState;
   const [s,m]=await Promise.all([getJSON('/api/display'),getJSON('/api/latest')]);
   if(fresh())return liveState;
+  if(m.measurement && (!lastSample||m.measurement.epoch>lastSample.epoch))lastSample=m.measurement;
   if(!s.online||!m.measurement||m.ageSeconds>90)throw Error();
   return {...s,measurement:m.measurement};
 }
@@ -1279,9 +1281,23 @@ async function cloudRequest(path,opts={}){
   return Response.json({...await sendTarget(target),applied:action});
 }
 function needsHistory(){return !document.hidden && (!location.hash || location.hash==='#home' || /^#(history|night(?:\/|$)|week|graph-|inspect\/)/.test(location.hash))}
+function showLastReading(){
+  if(!lastSample)return;
+  for(const [id,key] of [['sicaklik','temperature'],['nem','humidity'],['lux','light']]){
+    byId(id).textContent=Number.isFinite(lastSample[key])?sayi.format(lastSample[key]):'—';
+    byId(id+'-yorum').textContent=trEn('Son kayıt','Last reading');
+  }
+  byId('updated').textContent=new Date(lastSample.epoch*1000).toLocaleString(locale);
+  durum.textContent=trEn('Kart çevrimdışı · Son kayıt','Device offline · Last reading');
+}
 function syncInputs(data){
   for(const el of byId('lighting').elements)el.disabled=!data;
-  if(!data){previousCity=undefined;return}
+  if(!data){
+    previousCity=undefined;
+    havaSehir.disabled=havaYenile.disabled=true;
+    return;
+  }
+  if(havaSehir.options.length&&!havaIstek)havaSehir.disabled=havaYenile.disabled=false;
   if(previousLimit!==data.nightLux){
     previousLimit=data.nightLux;
     byId('limit').value=previousLimit;
