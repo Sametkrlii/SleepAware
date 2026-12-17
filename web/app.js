@@ -57,6 +57,39 @@ const controls = labels.map((label,target)=>{
   document.querySelectorAll('.choices')[target < 4 ? 0 : 1].append(button);
   return button;
 });
+const cities = ['İstanbul','Ankara','İzmir','Bursa','Antalya','Adana','Trabzon'];
+cities.forEach((name,i)=>el('city').add(new Option(name,i)));
+const fields = document.querySelector('#settings fieldset');
+const minutes = id => el(id).valueAsNumber / 60000;
+const clock = n => [Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':');
+function bindForm(id, encode) {
+  el(id).onsubmit = event => {
+    event.preventDefault();
+    if (fields.disabled || sending) return;
+    if (id==='schedule' && minutes('bed')===minutes('wake')) {
+      el('result').textContent='Yatış ve uyanış farklı olmalı.';
+      return;
+    }
+    updateDisplay(encode());
+  };
+}
+bindForm('schedule',()=>10000+minutes('bed')*1440+minutes('wake'));
+bindForm('lighting',()=>200+Number(el('limit').value));
+bindForm('weather',()=>100+Number(el('city').value));
+function settings(s,previous) {
+  const a=s.settings;
+  fields.disabled=!s.online || !a || s.status==='pending' || !!pending;
+  el('result').textContent=el('state').textContent;
+  if (!a) {
+    el('actual').textContent='Canlı kart bağlantısı bekleniyor…';
+    return;
+  }
+  el('actual').textContent='Kartta '+clock(a.bed)+'–'+clock(a.wake)+' · <'+a.limit+' lx · '+cities[a.city];
+  for (const key of ['bed','wake','city','limit']) {
+    if (previous?.[key]!==a[key]) el(key).value=key==='bed'||key==='wake'?clock(a[key]):a[key];
+  }
+}
+
 async function updateDisplay(target) {
   if (sending) return;
   clearTimeout(timer);
@@ -68,7 +101,8 @@ async function updateDisplay(target) {
   const post = target !== undefined;
   if (post) {
     controls.forEach(b=>b.disabled=true);
-    el('state').textContent='Gönderiliyor…';
+    fields.disabled=true;
+    el('result').textContent=el('state').textContent='Gönderiliyor…';
     feedback='';
   }
   try {
@@ -84,7 +118,8 @@ async function updateDisplay(target) {
     if (!liveNow()) showDisplay(s);
   } catch {
     if(post) feedback='Komut onaylanmadı';
-    el('state').textContent=feedback || 'Kart durumu alınamadı';
+    fields.disabled=true;
+    el('result').textContent=el('state').textContent=feedback || 'Kart durumu alınamadı';
     controls.forEach(b=>b.disabled=true);
   } finally {
     sending=false;
@@ -95,6 +130,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden) updateDis
 updateDisplay();
 
 function showDisplay(s) {
+    const previous=lastState?.settings;
     lastState=s;
     if (pending && (s.id!==pending || s.status!=='pending')) {
       feedback=s.id===pending && s.status==='confirmed'?'Kart onayladı':'Komut onaylanmadı';
@@ -102,6 +138,7 @@ function showDisplay(s) {
     }
     el('state').textContent = !s.online ? 'Kart çevrimdışı · Son bilinen durum' :
       s.status==='pending'?'Kart onayı bekleniyor…':feedback || 'Kart bağlı';
+    settings(s,previous);
     controls.forEach((b,i)=>{
       b.disabled=!s.online || s.status==='pending';
       b.setAttribute('aria-pressed',String(i===s.page || i===s.mode+4));

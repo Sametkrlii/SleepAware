@@ -39,6 +39,26 @@
     <div class="choices" aria-label="Sayfa"></div>
     <div class="choices" aria-label="Mod"></div>
   </section>
+  <section id="settings">
+    <h2>Cihaz ayarları</h2>
+    <p id="actual">Canlı kart bağlantısı bekleniyor…</p>
+    <fieldset disabled>
+      <form id="schedule">
+        <label>Yatış (Türkiye)<input id="bed" type="time" required></label>
+        <label>Uyanış<input id="wake" type="time" required></label>
+        <button>Programı kaydet</button>
+      </form>
+      <form id="lighting">
+        <label>Gece ışığı sınırı (1–100 lx)<input id="limit" type="number" min="1" max="100" required></label>
+        <button>Hedefi kaydet</button>
+      </form>
+      <form id="weather">
+        <label>Hava durumu<select id="city"></select></label>
+        <button>Şehri kaydet</button>
+      </form>
+    </fieldset>
+    <p id="result" role="status"></p>
+  </section>
   <footer><span>ESP32-C3 · Cloudflare</span><span id="age"></span></footer>
 </main>
 </body>
