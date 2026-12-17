@@ -682,7 +682,11 @@
       try {
         const veri = await kartVerisi('/api/olcumler').catch(() => null);
         syncInputs(veri);
-        updateRoomHistory(veri);
+        updateRoomHistory(presentation ? {
+          epoch:veri?.epoch || Math.floor(Date.now()/1000),bed:veri?.bed ?? bedMinute ?? 120,
+          wake:veri?.wake ?? wakeMinute ?? 615,kayitBellek:true
+        } : veri);
+        if(presentation && !veri)for(const input of byId('schedule-form').elements)input.disabled=true;
         usbBagli = Boolean(veri);
         etkinAg = veri?.wifiAg ?? '';
         durumYaz('usb-baglanti', veri ? (usbPanel ? t("USB connected") : location.hostname === (veri.directIp || "192.168.4.1") ? t("Direct connection") : trEn("Bulut","Cloud")) :
@@ -702,7 +706,7 @@
           [etkinAg, veri.wifiIp].filter(Boolean).join(' · ') :
           veri ? trEn("Ağ ayarları için yerel panele bağlan.","Connect locally to manage Wi-Fi.") : t("Waiting for the device…");
         const gecmis = document.getElementById('gecmis-linki');
-        gecmis.hidden = !veri?.kayitBellek;
+        gecmis.hidden = !presentation && !veri?.kayitBellek;
         if (veri) document.getElementById('updated').textContent = t("Updated") + ' · ' + new Date(veri.epoch*1000).toLocaleTimeString(locale);
         const historyStatus = document.getElementById('history-status');
         historyStatus.hidden = !gecmis.hidden;
@@ -852,6 +856,7 @@
       }catch{byId('schedule-msg').textContent=trEn('Karttan kayıt onayı alınamadı.','No save confirmation from device.');}
     };
     async function loadRoomHistory(){
+      if(presentation){presentationRows();return;}
       loadingHistory=true; lastHistoryLoad=Date.now();
       try {
         const [start]=lastNight(roomClock,bedMinute,wakeMinute);
@@ -1190,6 +1195,41 @@
     }
 
 // Adapter for the same views served by the local board.
+// Presentation rows exist only in this page. The device and D1 remain untouched.
+const presentation = new URLSearchParams(location.search).get('sunum')==='1';
+if(presentation){
+  document.querySelector('a[href="#night-demo"]').remove();
+  pages.delete('night-demo');
+  byId('night-demo').remove();
+}
+function presentationRows(){
+  const [start,end]=lastNight(roomClock,bedMinute,wakeMinute);
+  const duration=(end-start)/60;
+  const rows=[];
+  const temp=[18.3,19.5,18.7,20.1,19.1,17.9,18.5];
+  const humidity=[45,52,41,49,54,44,46];
+  for(let epoch=Math.min(start-6*86400,Math.floor(roomClock/60)*60-43200);epoch<=roomClock;epoch+=60){
+    const minute=epoch/60;
+    const elapsed=(epoch-start)/60;
+    const phase=(elapsed%1440+1440)%1440;
+    const day=(Math.floor(elapsed/1440)+7)%7;
+    const night=phase<duration;
+    const x=phase/duration;
+    const wave=Math.sin(minute/13)*0.08+Math.cos(minute/47)*0.16;
+    const daylight=Math.max(0,Math.sin(Math.PI*(minuteOfDay(epoch)-420)/660));
+    const warmth=night?0.85*Math.cos(Math.PI*x):1.2+2.4*daylight;
+    const t=temp[day]+warmth+wave;
+    const h=humidity[day]-2.7*warmth+Math.cos(minute/33);
+    const lamp=8*Math.exp(-(((x-0.37-day*0.03)/0.013)**2));
+    const light=night?0.8+day*0.18+wave+lamp+Math.max(0,x-0.85)*(40+day*9):25+260*daylight+wave*10;
+    rows.push([epoch,t.toFixed(1),h.toFixed(1),light.toFixed(1),night?-5:phase>=1260?-10:250].join(','));
+  }
+  recordDays.clear();
+  recordDays.set('presentation',{csv:rows.join('\n')+'\n'});
+  lastHistoryLoad=Date.now();
+  renderHistory();
+}
+
 const actions=['clock','sensors','weather','device','auto','day','night'];
 let lastSample, liveState, received=0, stream, commandBusy=false, previousCity, previousLimit;
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -1329,7 +1369,7 @@ byId('gecmis-linki').onclick=async e=>{
   if(!lastHistoryLoad||Date.now()-lastHistoryLoad>=50000)return;
   const csv=['unix_time_utc,temperature_c,humidity_percent,light_lux',...records().map(r=>r.slice(0,4).join(','))].join('\n');
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='SleepAware.csv';a.click();
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=presentation?'SleepAware-sunum.csv':'SleepAware.csv';a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 };
 window.addEventListener('hashchange',()=>{
